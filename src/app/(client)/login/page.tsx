@@ -23,7 +23,7 @@ function EmailSignInForm() {
     try {
       const result = await signIn('email', {
         email: email.trim(),
-        callbackUrl: '/admin',
+        callbackUrl: '/hub',
         redirect: false,
       });
 
@@ -31,7 +31,7 @@ function EmailSignInForm() {
         setIsError(true);
         setStatusMessage('Could not send magic link. Please check your email and SMTP configuration.');
       } else {
-        setStatusMessage('Magic sign-in link sent! Check your inbox and click the link to open /admin.');
+        setStatusMessage('Magic sign-in link sent! Check your inbox and click the link to continue.');
       }
     } catch {
       setIsError(true);
@@ -44,14 +44,20 @@ function EmailSignInForm() {
   return (
     <form onSubmit={handleEmailSubmit} className="space-y-3">
       <div>
-        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+        <label
+          htmlFor="magic-link-email"
+          className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2"
+        >
           Email Address (Magic Link)
         </label>
         <input
+          id="magic-link-email"
+          name="email"
           type="email"
+          autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="the_subSaharan@proton.me"
+          placeholder=""
           className="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-cyan-500 transition text-sm"
           required
         />
@@ -85,7 +91,7 @@ export default function ClientLoginPage() {
         <div className="text-center space-y-2">
           <h1 className="text-2xl font-black tracking-wider text-cyan-400">RUTTA GROUP</h1>
           <p className="text-xs text-slate-400">
-            Sign in with a magic email link or continue with your connected provider.
+            Sign in or register with a magic email link, or continue with your connected provider.
           </p>
         </div>
 
