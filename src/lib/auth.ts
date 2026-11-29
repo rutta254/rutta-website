@@ -4,6 +4,7 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import GoogleProvider from "next-auth/providers/google";
 import GitHubProvider from "next-auth/providers/github";
 import TwitterProvider from "next-auth/providers/twitter";
+import LinkedInProvider from "next-auth/providers/linkedin";
 import EmailProvider from "next-auth/providers/email";
 import { prisma } from "@/lib/prisma";
 
@@ -36,6 +37,10 @@ export const authOptions: NextAuthOptions = {
       clientSecret: process.env.TWITTER_CLIENT_SECRET!,
       version: "2.0",
     }),
+    LinkedInProvider({
+      clientId: process.env.LINKEDIN_CLIENT_ID!,
+      clientSecret: process.env.LINKEDIN_CLIENT_SECRET!,
+    }),
   ],
   pages: {
     signIn: "/login",
@@ -58,7 +63,6 @@ export const authOptions: NextAuthOptions = {
         include: { accounts: true },
       });
 
-      // Restrict RG000 / the_subSaharan@proton.me to email-only sign-in
       const isRg000Admin =
         existingUser?.username === "RG000" ||
         normalizedEmail === "the_subsaharan@proton.me";

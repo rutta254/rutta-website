@@ -81,7 +81,9 @@ function EmailSignInForm() {
 }
 
 export default function ClientLoginPage() {
-  const handleSocialLogin = async (provider: 'google' | 'github' | 'twitter') => {
+  const handleSocialLogin = async (
+    provider: 'google' | 'github' | 'twitter' | 'linkedin'
+  ) => {
     await signIn(provider, { callbackUrl: '/hub' });
   };
 
@@ -131,15 +133,23 @@ export default function ClientLoginPage() {
           <FaXTwitter className="text-base text-white" /> Continue with X
         </button>
 
+        {/* LinkedIn — now active */}
+        <button
+          type="button"
+          onClick={() => handleSocialLogin('linkedin')}
+          className="w-full py-3 px-4 bg-slate-950 hover:bg-slate-800 border border-blue-700/50 hover:border-blue-500 rounded-xl text-xs font-semibold text-slate-200 flex items-center justify-center gap-3 transition shadow-sm"
+        >
+          <FaLinkedin className="text-base text-blue-400" /> Continue with LinkedIn
+        </button>
+
         {/* Coming Soon */}
         <div className="space-y-2">
           <p className="text-center text-[10px] uppercase font-bold tracking-widest text-slate-600">
             Coming Soon
           </p>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             {[
               { icon: <FaFacebook className="text-sm text-blue-500/40" />, label: 'Meta' },
-              { icon: <FaLinkedin className="text-sm text-blue-400/40" />, label: 'LinkedIn' },
               { icon: <FaDiscord className="text-sm text-indigo-400/40" />, label: 'Discord' },
             ].map(({ icon, label }) => (
               <div
