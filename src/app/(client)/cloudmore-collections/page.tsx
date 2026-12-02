@@ -3,18 +3,20 @@
 import CloudMoreHeader from './CloudMoreHeader';
 import OfferingsGrid from './OfferingsGrid';
 import ShowcaseGallery from './ShowcaseGallery';
+import SocialMediaGallery from './SocialMediaGallery';
+import CloudMoreStore from './CloudMoreStore';
 import { GalleryItem, INSTAGRAM_HANDLE } from './cloudmoreData';
 
 export default function CloudMoreCollectionsPage() {
   const handleSelectForInquiry = (_item: GalleryItem) => {
-    document.getElementById('gallery')?.scrollIntoView({ behavior: 'smooth' });
+    document.getElementById('store')?.scrollIntoView({ behavior: 'smooth' });
   };
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-50 flex flex-col justify-between overflow-x-hidden">
       <CloudMoreHeader />
 
-      <main className="max-w-6xl mx-auto w-full px-6 py-6 sm:py-8 space-y-6">
+      <main className="max-w-6xl mx-auto w-full px-6 py-6 sm:py-8 space-y-10">
         {/* Hero */}
         <section className="space-y-2">
           <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-white leading-[1.08]">
@@ -31,8 +33,14 @@ export default function CloudMoreCollectionsPage() {
         {/* About & What We Deal With */}
         <OfferingsGrid />
 
-        {/* Gallery */}
+        {/* 9:16 Gallery */}
         <ShowcaseGallery onSelectForInquiry={handleSelectForInquiry} />
+
+        {/* Social Media Gallery (TikTok & Instagram) */}
+        <SocialMediaGallery />
+
+        {/* Alibaba-Style Online Store */}
+        <CloudMoreStore />
       </main>
 
       <footer className="border-t border-slate-900 py-5 px-6 text-center text-xs text-slate-500">
