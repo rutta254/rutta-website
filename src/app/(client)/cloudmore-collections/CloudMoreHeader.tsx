@@ -1,6 +1,5 @@
 import Link from 'next/link';
-import { FaArrowLeft, FaInstagram, FaTiktok } from 'react-icons/fa6';
-import { INSTAGRAM_URL, TIKTOK_URL } from '../cloudmore-collections/cloudmoreData';
+import { FaArrowLeft } from 'react-icons/fa6';
 
 export default function CloudMoreHeader() {
   return (
@@ -22,35 +21,11 @@ export default function CloudMoreHeader() {
           </span>
         </div>
 
-        <div className="flex items-center gap-4">
-          <nav className="hidden md:flex items-center gap-5 text-xs font-semibold text-slate-400">
-            <a href="#about" className="hover:text-white transition">About</a>
-            <a href="#gallery" className="hover:text-white transition">9:16 Gallery</a>
-            <a href="#socials" className="hover:text-white transition">Social Media</a>
-            <a href="#store" className="text-purple-300 hover:text-white transition">Store</a>
-          </nav>
-
-          <div className="flex items-center gap-3 border-l border-slate-800 pl-4">
-            <a
-              href={INSTAGRAM_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="CloudMore on Instagram"
-              className="text-slate-300 hover:text-pink-400 transition text-lg"
-            >
-              <FaInstagram />
-            </a>
-            <a
-              href={TIKTOK_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="CloudMore on TikTok"
-              className="text-slate-300 hover:text-cyan-400 transition text-lg"
-            >
-              <FaTiktok />
-            </a>
-          </div>
-        </div>
+        <nav className="hidden md:flex items-center gap-5 text-xs font-semibold text-slate-400">
+          <a href="#about" className="hover:text-white transition">About</a>
+          <a href="#gallery" className="hover:text-white transition">9:16 Gallery</a>
+          <a href="#store" className="text-purple-300 hover:text-white transition">Store</a>
+        </nav>
       </div>
 
       {/* Quick-Jump Bar for All Screen Sizes */}
@@ -67,12 +42,6 @@ export default function CloudMoreHeader() {
             className="px-3 py-1 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 whitespace-nowrap transition"
           >
             9:16 Gallery
-          </a>
-          <a
-            href="#socials"
-            className="px-3 py-1 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 whitespace-nowrap transition"
-          >
-            Social Media
           </a>
           <a
             href="#store"

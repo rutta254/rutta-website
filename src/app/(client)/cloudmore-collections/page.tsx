@@ -3,7 +3,6 @@
 import CloudMoreHeader from './CloudMoreHeader';
 import OfferingsGrid from './OfferingsGrid';
 import ShowcaseGallery from './ShowcaseGallery';
-import SocialMediaGallery from './SocialMediaGallery';
 import CloudMoreStore from './CloudMoreStore';
 import { GalleryItem, INSTAGRAM_HANDLE } from './cloudmoreData';
 
@@ -35,9 +34,6 @@ export default function CloudMoreCollectionsPage() {
 
         {/* 9:16 Gallery */}
         <ShowcaseGallery onSelectForInquiry={handleSelectForInquiry} />
-
-        {/* Social Media Gallery (TikTok & Instagram) */}
-        <SocialMediaGallery />
 
         {/* Alibaba-Style Online Store */}
         <CloudMoreStore />
