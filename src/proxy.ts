@@ -1,16 +1,22 @@
 import { withAuth } from 'next-auth/middleware';
 import { NextResponse } from 'next/server';
 
+const ADMIN_EMAIL = 'the_subsaharan@proton.me';
+
 export default withAuth(
   function middleware(req) {
     const { pathname } = req.nextUrl;
     const token = req.nextauth.token;
 
-    const email = token?.email?.toLowerCase();
+    const email =
+      typeof token?.email === 'string' ? token.email.trim().toLowerCase() : '';
+    const clientNumber =
+      typeof token?.clientNumber === 'string' ? token.clientNumber : '';
+
     const isAdmin =
       token?.role === 'ADMIN' ||
-      token?.clientNumber === 'RG000' ||
-      email === 'the_subsaharan@proton.me';
+      clientNumber === 'RG000' ||
+      email === ADMIN_EMAIL;
 
     // If already logged in and visiting /login, route admins to /admin and clients to /hub
     if (pathname === '/login' && token) {

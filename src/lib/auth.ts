@@ -10,6 +10,8 @@ import RedditProvider from "next-auth/providers/reddit";
 import EmailProvider from "next-auth/providers/email";
 import { prisma } from "@/lib/prisma";
 
+const ADMIN_EMAIL = "the_subsaharan@proton.me";
+
 export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma) as Adapter,
   session: { strategy: "jwt" },
@@ -75,7 +77,8 @@ export const authOptions: NextAuthOptions = {
 
       const isRg000Admin =
         existingUser?.username === "RG000" ||
-        normalizedEmail === "the_subsaharan@proton.me";
+        existingUser?.clientNumber === "RG000" ||
+        normalizedEmail === ADMIN_EMAIL;
 
       if (isRg000Admin && account?.provider && account.provider !== "email") {
         return false;
@@ -111,37 +114,79 @@ export const authOptions: NextAuthOptions = {
     async jwt({ token, user, trigger }) {
       if (user) {
         token.id = user.id;
+        if (user.email) {
+          token.email = user.email.trim().toLowerCase();
+        }
       }
+
       if (!token.id && token.email) {
         const byEmail = await prisma.user.findFirst({
           where: {
             email: {
-              equals: token.email.trim().toLowerCase(),
+              equals: String(token.email).trim().toLowerCase(),
               mode: "insensitive",
             },
           },
         });
-        if (byEmail) token.id = byEmail.id;
+        if (byEmail) {
+          token.id = byEmail.id;
+          token.email = byEmail.email?.toLowerCase() ?? token.email;
+        }
       }
-      if (user || trigger === "update" || !token.role) {
+
+      if (user || trigger === "update" || !token.role || !token.clientNumber) {
         if (token.id) {
           const dbUser = await prisma.user.findUnique({
             where: { id: token.id as string },
           });
-          token.role = dbUser?.role ?? "CLIENT";
-          token.profileComplete = dbUser?.profileComplete ?? false;
+          if (dbUser) {
+            const isAdminAccount =
+              dbUser.role === "ADMIN" ||
+              dbUser.clientNumber === "RG000" ||
+              dbUser.username === "RG000" ||
+              dbUser.email?.trim().toLowerCase() === ADMIN_EMAIL;
+
+            token.role = isAdminAccount ? "ADMIN" : dbUser.role ?? "CLIENT";
+            token.clientNumber = dbUser.clientNumber ?? (isAdminAccount ? "RG000" : null);
+            token.username = dbUser.username ?? null;
+            token.profileComplete = isAdminAccount ? true : Boolean(dbUser.profileComplete);
+            token.email = dbUser.email?.toLowerCase() ?? token.email;
+          }
         }
       }
+
       return token;
     },
 
     async session({ session, token }) {
       if (session.user) {
         session.user.id = token.id as string;
+        session.user.email = (token.email as string) ?? session.user.email;
+        // @ts-expect-error custom session fields
         session.user.role = (token.role as string) ?? "CLIENT";
+        // @ts-expect-error custom session fields
+        session.user.clientNumber = (token.clientNumber as string | null) ?? null;
+        // @ts-expect-error custom session fields
+        session.user.username = (token.username as string | null) ?? null;
+        // @ts-expect-error custom session fields
         session.user.profileComplete = Boolean(token.profileComplete);
       }
       return session;
+    },
+
+    async redirect({ url, baseUrl }) {
+      if (url.startsWith("/")) {
+        return `${baseUrl}${url}`;
+      }
+      try {
+        const parsed = new URL(url);
+        if (parsed.origin === baseUrl) {
+          return url;
+        }
+      } catch {
+        // Fall through to baseUrl
+      }
+      return `${baseUrl}/admin`;
     },
   },
 };
