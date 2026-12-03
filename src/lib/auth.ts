@@ -77,7 +77,9 @@ export const authOptions: NextAuthOptions = {
 
       const isRg000Admin =
         existingUser?.username === "RG000" ||
-        existingUser?.clientNumber === "RG000" ||
+        (existingUser?.clientNumber !== null &&
+          existingUser?.clientNumber !== undefined &&
+          String(existingUser.clientNumber) === "RG000") ||
         normalizedEmail === ADMIN_EMAIL;
 
       if (isRg000Admin && account?.provider && account.provider !== "email") {
@@ -140,16 +142,24 @@ export const authOptions: NextAuthOptions = {
             where: { id: token.id as string },
           });
           if (dbUser) {
+            const dbClientNumberStr =
+              dbUser.clientNumber !== null && dbUser.clientNumber !== undefined
+                ? String(dbUser.clientNumber)
+                : null;
+
             const isAdminAccount =
               dbUser.role === "ADMIN" ||
-              dbUser.clientNumber === "RG000" ||
+              dbClientNumberStr === "RG000" ||
               dbUser.username === "RG000" ||
               dbUser.email?.trim().toLowerCase() === ADMIN_EMAIL;
 
             token.role = isAdminAccount ? "ADMIN" : dbUser.role ?? "CLIENT";
-            token.clientNumber = dbUser.clientNumber ?? (isAdminAccount ? "RG000" : null);
+            token.clientNumber =
+              dbClientNumberStr ?? (isAdminAccount ? "RG000" : null);
             token.username = dbUser.username ?? null;
-            token.profileComplete = isAdminAccount ? true : Boolean(dbUser.profileComplete);
+            token.profileComplete = isAdminAccount
+              ? true
+              : Boolean(dbUser.profileComplete);
             token.email = dbUser.email?.toLowerCase() ?? token.email;
           }
         }
@@ -162,13 +172,11 @@ export const authOptions: NextAuthOptions = {
       if (session.user) {
         session.user.id = token.id as string;
         session.user.email = (token.email as string) ?? session.user.email;
-        // @ts-expect-error custom session fields
         session.user.role = (token.role as string) ?? "CLIENT";
-        // @ts-expect-error custom session fields
+        // @ts-expect-error custom session field
         session.user.clientNumber = (token.clientNumber as string | null) ?? null;
-        // @ts-expect-error custom session fields
+        // @ts-expect-error custom session field
         session.user.username = (token.username as string | null) ?? null;
-        // @ts-expect-error custom session fields
         session.user.profileComplete = Boolean(token.profileComplete);
       }
       return session;
