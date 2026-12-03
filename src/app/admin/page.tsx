@@ -1,5 +1,7 @@
 'use client';
 
+export const dynamic = 'force-dynamic';
+
 import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { ADMIN_SLIDES, AdminSectionId, MAX_INLINE_IMAGE_BYTES } from './types';
@@ -24,7 +26,8 @@ function formatTimer(totalSeconds: number): string {
 }
 
 export default function AdminLandingPage() {
-  const { data: session } = useSession();
+  const sessionHook = useSession();
+  const session = sessionHook?.data ?? null;
 
   const [username, setUsername] = useState('the Sub-Saharan');
   const [usernameInput, setUsernameInput] = useState('the Sub-Saharan');
