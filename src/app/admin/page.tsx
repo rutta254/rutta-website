@@ -48,10 +48,13 @@ const DEFAULT_SLIDES_STATE: CloudMoreSlidesState = {
   instagram: { platform: 'instagram', mediaType: 'animation', videoUrl: '', imageUrl: '' },
 };
 
+const MAX_INLINE_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB safe limit for data URLs
+
 export default function AdminOverview() {
   // 9:16 Slides state
   const [slides, setSlides] = useState<CloudMoreSlidesState>(DEFAULT_SLIDES_STATE);
   const [statusMessage, setStatusMessage] = useState('');
+  const [slideError, setSlideError] = useState('');
   const [savingPlatform, setSavingPlatform] = useState<'tiktok' | 'instagram' | null>(null);
 
   // CloudMore Products & Orders state
@@ -77,6 +80,7 @@ export default function AdminOverview() {
   const [editItemsRemaining, setEditItemsRemaining] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editSubCategory, setEditSubCategory] = useState('');
+  const [editImageUrl, setEditImageUrl] = useState('');
 
   const loadStoreData = async () => {
     try {
@@ -90,6 +94,11 @@ export default function AdminOverview() {
         if (Array.isArray(prodData?.products)) {
           setProducts(prodData.products);
         }
+      } else {
+        const errData = await prodRes.json().catch(() => ({}));
+        setStoreError(
+          errData?.error || `Products fetch returned HTTP ${prodRes.status}.`
+        );
       }
 
       if (ordRes.ok) {
@@ -98,15 +107,23 @@ export default function AdminOverview() {
           setOrders(ordData.orders);
         }
       }
-    } catch {
-      // Keep current state if fetch fails
+    } catch (err) {
+      setStoreError(
+        err instanceof Error ? `Network error: ${err.message}` : 'Network error loading store data.'
+      );
     }
   };
 
   useEffect(() => {
     let active = true;
     fetch('/api/cloudmore/slides', { cache: 'no-store' })
-      .then((res) => res.json())
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data?.error || `Slides load failed (HTTP ${res.status})`);
+        }
+        return data;
+      })
       .then((data) => {
         if (!active || !data?.slides) return;
         setSlides({
@@ -114,8 +131,10 @@ export default function AdminOverview() {
           instagram: { ...DEFAULT_SLIDES_STATE.instagram, ...data.slides.instagram },
         });
       })
-      .catch(() => {
-        // Keep defaults on initial load failure
+      .catch((err) => {
+        if (active) {
+          setSlideError(err instanceof Error ? err.message : 'Failed to load slides.');
+        }
       });
 
     if (active) {
@@ -147,6 +166,7 @@ export default function AdminOverview() {
     if (!file) return;
     setSavingPlatform(platform);
     setStatusMessage('');
+    setSlideError('');
 
     try {
       const formData = new FormData();
@@ -159,10 +179,12 @@ export default function AdminOverview() {
         method: 'POST',
         body: formData,
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setStatusMessage(data?.error || 'Upload failed.');
+        setSlideError(
+          data?.error || `Upload failed (HTTP ${res.status}). Check admin login and Cloudinary env vars.`
+        );
         return;
       }
 
@@ -172,10 +194,12 @@ export default function AdminOverview() {
         imageUrl: data.slide.imageUrl || '',
       });
       setStatusMessage(
-        `Uploaded and saved ${platform === 'tiktok' ? 'TikTok' : 'Instagram'} media.`
+        `Uploaded and saved ${platform === 'tiktok' ? 'TikTok' : 'Instagram'} media (${file.name}).`
       );
-    } catch {
-      setStatusMessage('Network error while uploading media.');
+    } catch (err) {
+      setSlideError(
+        err instanceof Error ? `Upload error: ${err.message}` : 'Network error while uploading media.'
+      );
     } finally {
       setSavingPlatform(null);
     }
@@ -184,6 +208,7 @@ export default function AdminOverview() {
   const handleSaveUrls = async (platform: 'tiktok' | 'instagram') => {
     setSavingPlatform(platform);
     setStatusMessage('');
+    setSlideError('');
 
     try {
       const current = slides[platform];
@@ -197,10 +222,10 @@ export default function AdminOverview() {
           imageUrl: current.imageUrl,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setStatusMessage(data?.error || 'Failed to save slide settings.');
+        setSlideError(data?.error || `Failed to save slide settings (HTTP ${res.status}).`);
         return;
       }
 
@@ -212,8 +237,10 @@ export default function AdminOverview() {
       setStatusMessage(
         `Saved ${platform === 'tiktok' ? 'TikTok' : 'Instagram'} slide settings.`
       );
-    } catch {
-      setStatusMessage('Network error while saving settings.');
+    } catch (err) {
+      setSlideError(
+        err instanceof Error ? `Save error: ${err.message}` : 'Network error while saving settings.'
+      );
     } finally {
       setSavingPlatform(null);
     }
@@ -222,6 +249,7 @@ export default function AdminOverview() {
   const handleResetAnimation = async (platform: 'tiktok' | 'instagram') => {
     setSavingPlatform(platform);
     setStatusMessage('');
+    setSlideError('');
 
     try {
       const res = await fetch('/api/cloudmore/slides', {
@@ -234,10 +262,10 @@ export default function AdminOverview() {
           imageUrl: '',
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setStatusMessage(data?.error || 'Failed to reset animation.');
+        setSlideError(data?.error || `Failed to reset animation (HTTP ${res.status}).`);
         return;
       }
 
@@ -249,19 +277,42 @@ export default function AdminOverview() {
       setStatusMessage(
         `Reset ${platform === 'tiktok' ? 'TikTok' : 'Instagram'} to motion animation.`
       );
-    } catch {
-      setStatusMessage('Network error while resetting slide.');
+    } catch (err) {
+      setSlideError(
+        err instanceof Error ? `Reset error: ${err.message}` : 'Network error while resetting slide.'
+      );
     } finally {
       setSavingPlatform(null);
     }
   };
 
-  const handleProductImageFile = (file: File | undefined) => {
+  const handleProductImageFile = (
+    file: File | undefined,
+    onSuccessUrl: (url: string) => void
+  ) => {
     if (!file) return;
+    setStoreError('');
+
+    if (!file.type.startsWith('image/')) {
+      setStoreError('Please choose a valid image file (PNG, JPG, WebP) or paste an image URL.');
+      return;
+    }
+
+    if (file.size > MAX_INLINE_IMAGE_BYTES) {
+      setStoreError(
+        `Image is ${(file.size / (1024 * 1024)).toFixed(1)} MB. Keep inline demo images under 2 MB or paste a hosted image URL.`
+      );
+      return;
+    }
+
     const reader = new FileReader();
+    reader.onerror = () => {
+      setStoreError('Could not read the selected image file.');
+    };
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        setImageUrl(reader.result);
+        onSuccessUrl(reader.result);
+        setStoreMessage(`Loaded demo image "${file.name}". Click "Upload & Publish Product" to save.`);
       }
     };
     reader.readAsDataURL(file);
@@ -288,10 +339,12 @@ export default function AdminOverview() {
           minOrder: minOrder.trim() || '1 pc',
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setStoreError(data?.error || 'Could not create product.');
+        setStoreError(
+          data?.error || `Could not create product (HTTP ${res.status}). Make sure you are signed in as admin.`
+        );
         return;
       }
 
@@ -304,8 +357,10 @@ export default function AdminOverview() {
       setItemsRemaining('10');
       setMinOrder('1 pc');
       setStoreMessage(`Published "${data.product.title}" to CloudMore store.`);
-    } catch {
-      setStoreError('Network error while creating product.');
+    } catch (err) {
+      setStoreError(
+        err instanceof Error ? `Create error: ${err.message}` : 'Network error while creating product.'
+      );
     } finally {
       setSubmittingProduct(false);
     }
@@ -317,6 +372,7 @@ export default function AdminOverview() {
     setEditItemsRemaining(String(prod.itemsRemaining));
     setEditDescription(prod.description);
     setEditSubCategory(prod.subCategory || '');
+    setEditImageUrl(prod.imageUrl || '');
     setStoreMessage('');
     setStoreError('');
   };
@@ -335,12 +391,13 @@ export default function AdminOverview() {
           itemsRemaining: Number(editItemsRemaining),
           description: editDescription,
           subCategory: editSubCategory.trim() || null,
+          imageUrl: editImageUrl.trim(),
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setStoreError(data?.error || 'Could not update product.');
+        setStoreError(data?.error || `Could not update product (HTTP ${res.status}).`);
         return;
       }
 
@@ -349,8 +406,10 @@ export default function AdminOverview() {
       );
       setEditingId(null);
       setStoreMessage(`Updated "${data.product.title}".`);
-    } catch {
-      setStoreError('Network error while updating product.');
+    } catch (err) {
+      setStoreError(
+        err instanceof Error ? `Update error: ${err.message}` : 'Network error while updating product.'
+      );
     }
   };
 
@@ -362,17 +421,19 @@ export default function AdminOverview() {
       const res = await fetch(`/api/cloudmore/products?id=${encodeURIComponent(id)}`, {
         method: 'DELETE',
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setStoreError(data?.error || 'Could not delete product.');
+        setStoreError(data?.error || `Could not delete product (HTTP ${res.status}).`);
         return;
       }
 
       setProducts((prev) => prev.filter((item) => item.id !== id));
       setStoreMessage(`Deleted "${prodTitle}".`);
-    } catch {
-      setStoreError('Network error while deleting product.');
+    } catch (err) {
+      setStoreError(
+        err instanceof Error ? `Delete error: ${err.message}` : 'Network error while deleting product.'
+      );
     }
   };
 
@@ -426,14 +487,21 @@ export default function AdminOverview() {
               TikTok &amp; Instagram 9:16 Slide Media
             </h2>
             <p className="text-xs text-slate-400 mt-1">
-              Upload or link 9:16 videos and images saved to Cloudinary &amp; PostgreSQL.
+              Upload or link demo videos and images of any aspect ratio — frames scale automatically with object-cover.
             </p>
           </div>
-          {statusMessage && (
-            <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1.5 rounded-lg">
-              {statusMessage}
-            </span>
-          )}
+          <div className="flex flex-wrap gap-2">
+            {statusMessage && (
+              <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1.5 rounded-lg">
+                {statusMessage}
+              </span>
+            )}
+            {slideError && (
+              <span className="text-xs font-semibold text-rose-400 bg-rose-500/10 border border-rose-500/30 px-3 py-1.5 rounded-lg">
+                {slideError}
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -471,7 +539,7 @@ export default function AdminOverview() {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Upload 9:16 Video or Image File
+                    Upload Demo Video or Image File
                   </label>
                   <input
                     type="file"
@@ -539,7 +607,7 @@ export default function AdminOverview() {
               Products, Pricing, Stock &amp; Orders
             </h2>
             <p className="text-xs text-slate-400 mt-1">
-              Upload products with price, description, and items remaining, update stock/pricing, and review client orders.
+              Upload demo product pictures or URLs, set price, description, and items remaining, and review client orders.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -656,19 +724,21 @@ export default function AdminOverview() {
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1">
-                Image File or URL
+                Demo Picture File (max 2 MB) or Image URL
               </label>
               <input
                 type="file"
                 accept="image/*"
-                onChange={(e) => handleProductImageFile(e.target.files?.[0])}
+                onChange={(e) =>
+                  handleProductImageFile(e.target.files?.[0], (url) => setImageUrl(url))
+                }
                 className="block w-full text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:bg-slate-800 file:text-white mb-1.5"
               />
               <input
                 type="text"
                 value={imageUrl}
                 onChange={(e) => setImageUrl(e.target.value)}
-                placeholder="https://... (optional)"
+                placeholder="https://... or /images/demo.jpg"
                 className="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-1.5 text-xs text-white"
               />
             </div>
@@ -726,15 +796,24 @@ export default function AdminOverview() {
                     className="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-3"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-purple-400">
-                          {prod.category}
-                          {prod.subCategory ? ` • ${prod.subCategory}` : ''}
-                        </span>
-                        <h4 className="text-sm font-bold text-white">{prod.title}</h4>
-                        <p className="text-xs text-cyan-300 font-semibold mt-0.5">
-                          KES {prod.price.toLocaleString()} &bull; {prod.itemsRemaining} items remaining
-                        </p>
+                      <div className="flex items-start gap-3">
+                        {prod.imageUrl && (
+                          <img
+                            src={prod.imageUrl}
+                            alt={prod.title}
+                            className="h-14 w-10 rounded-lg object-cover border border-slate-800 shrink-0"
+                          />
+                        )}
+                        <div>
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-purple-400">
+                            {prod.category}
+                            {prod.subCategory ? ` • ${prod.subCategory}` : ''}
+                          </span>
+                          <h4 className="text-sm font-bold text-white">{prod.title}</h4>
+                          <p className="text-xs text-cyan-300 font-semibold mt-0.5">
+                            KES {prod.price.toLocaleString()} &bull; {prod.itemsRemaining} items remaining
+                          </p>
+                        </div>
                       </div>
 
                       <div className="flex items-center gap-2">
@@ -804,6 +883,28 @@ export default function AdminOverview() {
                             type="text"
                             value={editSubCategory}
                             onChange={(e) => setEditSubCategory(e.target.value)}
+                            className="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-white"
+                          />
+                        </div>
+                        <div className="sm:col-span-3">
+                          <label className="block text-[11px] text-slate-400 mb-1">
+                            Demo Picture File (max 2 MB) or Image URL
+                          </label>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) =>
+                              handleProductImageFile(e.target.files?.[0], (url) =>
+                                setEditImageUrl(url)
+                              )
+                            }
+                            className="block w-full text-xs text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-slate-800 file:text-white mb-1.5"
+                          />
+                          <input
+                            type="text"
+                            value={editImageUrl}
+                            onChange={(e) => setEditImageUrl(e.target.value)}
+                            placeholder="https://..."
                             className="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-white"
                           />
                         </div>
