@@ -16,15 +16,92 @@ export type CloudMoreSlidesState = {
   instagram: AdminSlideConfig;
 };
 
+export type AdminCloudMoreProduct = {
+  id: string;
+  title: string;
+  price: number;
+  category: 'Apparel' | 'Consignments' | 'Accessories' | string;
+  subCategory?: string | null;
+  description: string;
+  imageUrl?: string | null;
+  itemsRemaining: number;
+  minOrder?: string | null;
+};
+
+export type AdminCloudMoreOrder = {
+  id: string;
+  orderCode: string;
+  productId: string;
+  productTitle: string;
+  unitPrice: number;
+  quantity: number;
+  totalPrice: number;
+  buyerName: string;
+  buyerContact: string;
+  notes?: string | null;
+  status: string;
+  createdAt: string;
+};
+
 const DEFAULT_SLIDES_STATE: CloudMoreSlidesState = {
   tiktok: { platform: 'tiktok', mediaType: 'animation', videoUrl: '', imageUrl: '' },
   instagram: { platform: 'instagram', mediaType: 'animation', videoUrl: '', imageUrl: '' },
 };
 
 export default function AdminOverview() {
+  // 9:16 Slides state
   const [slides, setSlides] = useState<CloudMoreSlidesState>(DEFAULT_SLIDES_STATE);
   const [statusMessage, setStatusMessage] = useState('');
   const [savingPlatform, setSavingPlatform] = useState<'tiktok' | 'instagram' | null>(null);
+
+  // CloudMore Products & Orders state
+  const [products, setProducts] = useState<AdminCloudMoreProduct[]>([]);
+  const [orders, setOrders] = useState<AdminCloudMoreOrder[]>([]);
+  const [storeMessage, setStoreMessage] = useState('');
+  const [storeError, setStoreError] = useState('');
+  const [submittingProduct, setSubmittingProduct] = useState(false);
+
+  // New Product form state
+  const [title, setTitle] = useState('');
+  const [price, setPrice] = useState('');
+  const [category, setCategory] = useState<'Apparel' | 'Consignments' | 'Accessories'>('Apparel');
+  const [subCategory, setSubCategory] = useState('');
+  const [description, setDescription] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [itemsRemaining, setItemsRemaining] = useState('10');
+  const [minOrder, setMinOrder] = useState('1 pc');
+
+  // Inline product edit state
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editPrice, setEditPrice] = useState('');
+  const [editItemsRemaining, setEditItemsRemaining] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editSubCategory, setEditSubCategory] = useState('');
+
+  const loadStoreData = async () => {
+    try {
+      const [prodRes, ordRes] = await Promise.all([
+        fetch('/api/cloudmore/products', { cache: 'no-store' }),
+        fetch('/api/cloudmore/orders', { cache: 'no-store' }),
+      ]);
+
+      if (prodRes.ok) {
+        const prodData = await prodRes.json();
+        if (Array.isArray(prodData?.products)) {
+          setProducts(prodData.products);
+        }
+      }
+
+      if (ordRes.ok) {
+        const ordData = await ordRes.json();
+        if (Array.isArray(ordData?.orders)) {
+          setOrders(ordData.orders);
+        }
+      }
+    } catch {
+      // Keep current state if fetch fails
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -40,6 +117,10 @@ export default function AdminOverview() {
       .catch(() => {
         // Keep defaults on initial load failure
       });
+
+    if (active) {
+      loadStoreData();
+    }
 
     return () => {
       active = false;
@@ -172,6 +253,126 @@ export default function AdminOverview() {
       setStatusMessage('Network error while resetting slide.');
     } finally {
       setSavingPlatform(null);
+    }
+  };
+
+  const handleProductImageFile = (file: File | undefined) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setImageUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleCreateProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmittingProduct(true);
+    setStoreMessage('');
+    setStoreError('');
+
+    try {
+      const res = await fetch('/api/cloudmore/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          price: Number(price),
+          category,
+          subCategory: subCategory.trim() || null,
+          description,
+          imageUrl: imageUrl.trim(),
+          itemsRemaining: Number(itemsRemaining),
+          minOrder: minOrder.trim() || '1 pc',
+        }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setStoreError(data?.error || 'Could not create product.');
+        return;
+      }
+
+      setProducts((prev) => [data.product, ...prev]);
+      setTitle('');
+      setPrice('');
+      setSubCategory('');
+      setDescription('');
+      setImageUrl('');
+      setItemsRemaining('10');
+      setMinOrder('1 pc');
+      setStoreMessage(`Published "${data.product.title}" to CloudMore store.`);
+    } catch {
+      setStoreError('Network error while creating product.');
+    } finally {
+      setSubmittingProduct(false);
+    }
+  };
+
+  const startEditingProduct = (prod: AdminCloudMoreProduct) => {
+    setEditingId(prod.id);
+    setEditPrice(String(prod.price));
+    setEditItemsRemaining(String(prod.itemsRemaining));
+    setEditDescription(prod.description);
+    setEditSubCategory(prod.subCategory || '');
+    setStoreMessage('');
+    setStoreError('');
+  };
+
+  const handleSaveProductEdit = async (id: string) => {
+    setStoreMessage('');
+    setStoreError('');
+
+    try {
+      const res = await fetch('/api/cloudmore/products', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id,
+          price: Number(editPrice),
+          itemsRemaining: Number(editItemsRemaining),
+          description: editDescription,
+          subCategory: editSubCategory.trim() || null,
+        }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setStoreError(data?.error || 'Could not update product.');
+        return;
+      }
+
+      setProducts((prev) =>
+        prev.map((item) => (item.id === id ? data.product : item))
+      );
+      setEditingId(null);
+      setStoreMessage(`Updated "${data.product.title}".`);
+    } catch {
+      setStoreError('Network error while updating product.');
+    }
+  };
+
+  const handleDeleteProduct = async (id: string, prodTitle: string) => {
+    setStoreMessage('');
+    setStoreError('');
+
+    try {
+      const res = await fetch(`/api/cloudmore/products?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setStoreError(data?.error || 'Could not delete product.');
+        return;
+      }
+
+      setProducts((prev) => prev.filter((item) => item.id !== id));
+      setStoreMessage(`Deleted "${prodTitle}".`);
+    } catch {
+      setStoreError('Network error while deleting product.');
     }
   };
 
@@ -324,6 +525,345 @@ export default function AdminOverview() {
               </div>
             );
           })}
+        </div>
+      </section>
+
+      {/* CloudMore Store Product & Order Manager (Admin Only) */}
+      <section className="rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-4">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wider text-purple-400">
+              CloudMore Marketplace Admin
+            </span>
+            <h2 className="text-xl font-extrabold text-white mt-0.5">
+              Products, Pricing, Stock &amp; Orders
+            </h2>
+            <p className="text-xs text-slate-400 mt-1">
+              Upload products with price, description, and items remaining, update stock/pricing, and review client orders.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {storeMessage && (
+              <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1.5 rounded-lg">
+                {storeMessage}
+              </span>
+            )}
+            {storeError && (
+              <span className="text-xs font-semibold text-rose-400 bg-rose-500/10 border border-rose-500/30 px-3 py-1.5 rounded-lg">
+                {storeError}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Upload New Product Form */}
+        <form
+          onSubmit={handleCreateProduct}
+          className="rounded-xl bg-slate-950/80 border border-slate-800 p-5 space-y-4"
+        >
+          <h3 className="text-sm font-bold uppercase tracking-wider text-purple-300">
+            Add / Upload New Product
+          </h3>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
+                Product Title
+              </label>
+              <input
+                type="text"
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Boxy Cotton T-Shirt"
+                className="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
+                Price (KES)
+              </label>
+              <input
+                type="number"
+                min="1"
+                required
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+                placeholder="1800"
+                className="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
+                Category
+              </label>
+              <select
+                value={category}
+                onChange={(e) =>
+                  setCategory(e.target.value as 'Apparel' | 'Consignments' | 'Accessories')
+                }
+                className="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white"
+              >
+                <option value="Apparel">Apparel</option>
+                <option value="Consignments">Consignments</option>
+                <option value="Accessories">Accessories</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
+                Sub-Category / Type
+              </label>
+              <input
+                type="text"
+                value={subCategory}
+                onChange={(e) => setSubCategory(e.target.value)}
+                placeholder="T-shirt, Trousers, Sweatshirts..."
+                className="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
+                Items Remaining (Stock)
+              </label>
+              <input
+                type="number"
+                min="0"
+                required
+                value={itemsRemaining}
+                onChange={(e) => setItemsRemaining(e.target.value)}
+                className="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
+                Min Order Label
+              </label>
+              <input
+                type="text"
+                value={minOrder}
+                onChange={(e) => setMinOrder(e.target.value)}
+                placeholder="1 pc"
+                className="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">
+                Image File or URL
+              </label>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => handleProductImageFile(e.target.files?.[0])}
+                className="block w-full text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:bg-slate-800 file:text-white mb-1.5"
+              />
+              <input
+                type="text"
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+                placeholder="https://... (optional)"
+                className="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-1.5 text-xs text-white"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 mb-1">
+              Description
+            </label>
+            <textarea
+              rows={2}
+              required
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Write product description, material, fit, or consignment condition..."
+              className="w-full rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-xs text-white"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={submittingProduct}
+            className="px-5 py-2.5 rounded-xl bg-purple-500 hover:bg-purple-400 disabled:opacity-50 text-slate-950 text-xs font-bold transition cursor-pointer"
+          >
+            {submittingProduct ? 'Publishing...' : 'Upload & Publish Product'}
+          </button>
+        </form>
+
+        {/* Existing Products Table / Editor */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-300">
+              Published Products ({products.length})
+            </h3>
+            <button
+              type="button"
+              onClick={loadStoreData}
+              className="text-xs text-purple-300 hover:text-purple-200 underline cursor-pointer"
+            >
+              Refresh
+            </button>
+          </div>
+
+          {products.length === 0 ? (
+            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 text-xs text-slate-400">
+              No database products yet. Add your first product above to display it on CloudMore Collections.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {products.map((prod) => {
+                const isEditing = editingId === prod.id;
+                return (
+                  <div
+                    key={prod.id}
+                    className="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-purple-400">
+                          {prod.category}
+                          {prod.subCategory ? ` • ${prod.subCategory}` : ''}
+                        </span>
+                        <h4 className="text-sm font-bold text-white">{prod.title}</h4>
+                        <p className="text-xs text-cyan-300 font-semibold mt-0.5">
+                          KES {prod.price.toLocaleString()} &bull; {prod.itemsRemaining} items remaining
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {isEditing ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleSaveProductEdit(prod.id)}
+                              className="px-3 py-1.5 rounded-lg bg-emerald-400 text-slate-950 text-xs font-bold cursor-pointer"
+                            >
+                              Save Changes
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingId(null)}
+                              className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => startEditingProduct(prod)}
+                              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer"
+                            >
+                              Edit Price / Stock / Info
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteProduct(prod.id, prod.title)}
+                              className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold cursor-pointer"
+                            >
+                              Delete
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    {isEditing ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-800/80">
+                        <div>
+                          <label className="block text-[11px] text-slate-400 mb-1">Price (KES)</label>
+                          <input
+                            type="number"
+                            min="1"
+                            value={editPrice}
+                            onChange={(e) => setEditPrice(e.target.value)}
+                            className="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] text-slate-400 mb-1">Items Remaining</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={editItemsRemaining}
+                            onChange={(e) => setEditItemsRemaining(e.target.value)}
+                            className="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] text-slate-400 mb-1">Sub-Category</label>
+                          <input
+                            type="text"
+                            value={editSubCategory}
+                            onChange={(e) => setEditSubCategory(e.target.value)}
+                            className="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-white"
+                          />
+                        </div>
+                        <div className="sm:col-span-3">
+                          <label className="block text-[11px] text-slate-400 mb-1">Description</label>
+                          <textarea
+                            rows={2}
+                            value={editDescription}
+                            onChange={(e) => setEditDescription(e.target.value)}
+                            className="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-white"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-slate-300">{prod.description}</p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Incoming Orders List */}
+        <div className="space-y-3 pt-2 border-t border-slate-800">
+          <h3 className="text-sm font-bold uppercase tracking-wider text-slate-300">
+            Client Orders ({orders.length})
+          </h3>
+          {orders.length === 0 ? (
+            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 text-xs text-slate-400">
+              No database orders received yet.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {orders.map((ord) => (
+                <div
+                  key={ord.id}
+                  className="rounded-xl bg-slate-950 border border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+                >
+                  <div>
+                    <span className="font-bold text-white">{ord.productTitle}</span>{' '}
+                    <span className="text-slate-400">
+                      &times; {ord.quantity} &bull; Buyer: {ord.buyerName} ({ord.buyerContact})
+                    </span>
+                    {ord.notes && (
+                      <p className="text-[11px] text-slate-400 mt-0.5">Note: {ord.notes}</p>
+                    )}
+                  </div>
+                  <div className="text-right">
+                    <div className="font-bold text-cyan-300">
+                      KES {ord.totalPrice.toLocaleString()}
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      {ord.orderCode} &bull; {ord.status}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
     </div>

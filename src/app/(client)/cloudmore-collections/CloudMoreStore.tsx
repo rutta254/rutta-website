@@ -1,22 +1,27 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   FaBagShopping,
+  FaChevronDown,
   FaCircleCheck,
-  FaPlus,
+  FaFilter,
   FaStore,
   FaXmark,
 } from 'react-icons/fa6';
+
+export type MainCategory = 'Apparel' | 'Consignments' | 'Accessories';
 
 export type StoreProduct = {
   id: string;
   title: string;
   price: number;
-  category: 'Apparel' | 'Consignments' | 'Accessories';
+  category: MainCategory;
+  subCategory?: string | null;
   description: string;
-  imageUrl: string;
-  minOrder?: string;
+  imageUrl?: string | null;
+  itemsRemaining: number;
+  minOrder?: string | null;
 };
 
 type SubmittedOrder = {
@@ -31,54 +36,239 @@ type SubmittedOrder = {
   createdAt: string;
 };
 
-const PRODUCTS_STORAGE_KEY = 'cloudmore_store_products_v1';
 const ORDERS_STORAGE_KEY = 'cloudmore_store_orders_v1';
 
-const DEFAULT_PRODUCTS: StoreProduct[] = [
+const SUBCATEGORY_OPTIONS: Record<MainCategory, string[]> = {
+  Apparel: ['All Apparel', 'T-shirt', 'Trousers', 'Sweatshirts', 'Hoodies', 'Jackets'],
+  Consignments: ['All Consignments', 'Collectibles', 'Designer', 'Outerwear', 'Antiques'],
+  Accessories: ['All Accessories', 'Caps', 'Spectacles', 'Skimasks', 'Bags', 'Jewelry'],
+};
+
+const SEED_PRODUCTS: StoreProduct[] = [
   {
-    id: 'prod-1',
-    title: 'Heavyweight Street Hoodie',
-    price: 2800,
+    id: 'app-1',
+    title: 'Studio Heavyweight T-Shirt',
+    price: 1600,
     category: 'Apparel',
-    description: 'Structured brushed-cotton hoodie with relaxed fit for everyday wear and layering.',
+    subCategory: 'T-shirt',
+    description: 'Boxy breathable cotton tee built for clean everyday styling.',
     imageUrl: '',
+    itemsRemaining: 14,
     minOrder: '1 pc',
   },
   {
-    id: 'prod-2',
-    title: 'Curated Consignment Jacket',
-    price: 4500,
+    id: 'app-2',
+    title: 'Relaxed Utility Trousers',
+    price: 3200,
+    category: 'Apparel',
+    subCategory: 'Trousers',
+    description: 'Structured tapered trousers with deep pockets and versatile drape.',
+    imageUrl: '',
+    itemsRemaining: 9,
+    minOrder: '1 pc',
+  },
+  {
+    id: 'app-3',
+    title: 'Fleece Crew Sweatshirt',
+    price: 2500,
+    category: 'Apparel',
+    subCategory: 'Sweatshirts',
+    description: 'Soft-brushed crewneck sweatshirt with ribbed collar and cuffs.',
+    imageUrl: '',
+    itemsRemaining: 11,
+    minOrder: '1 pc',
+  },
+  {
+    id: 'app-4',
+    title: 'Graphic Drop T-Shirt',
+    price: 1850,
+    category: 'Apparel',
+    subCategory: 'T-shirt',
+    description: 'Crisp statement tee from our seasonal CloudMore apparel line.',
+    imageUrl: '',
+    itemsRemaining: 7,
+    minOrder: '1 pc',
+  },
+  {
+    id: 'app-5',
+    title: 'Pleated Wide Trousers',
+    price: 3400,
+    category: 'Apparel',
+    subCategory: 'Trousers',
+    description: 'Tailored flow trousers suited for smart-casual or streetwear fits.',
+    imageUrl: '',
+    itemsRemaining: 6,
+    minOrder: '1 pc',
+  },
+  {
+    id: 'app-6',
+    title: 'Washed Boxy Sweatshirt',
+    price: 2700,
+    category: 'Apparel',
+    subCategory: 'Sweatshirts',
+    description: 'Vintage-wash sweatshirt with heavyweight warmth and clean hem.',
+    imageUrl: '',
+    itemsRemaining: 8,
+    minOrder: '1 pc',
+  },
+  {
+    id: 'app-7',
+    title: 'Essential Ribbed T-Shirt',
+    price: 1500,
+    category: 'Apparel',
+    subCategory: 'T-shirt',
+    description: 'Daily rotation tee with reinforced neckband and tailored fit.',
+    imageUrl: '',
+    itemsRemaining: 16,
+    minOrder: '1 pc',
+  },
+  {
+    id: 'app-8',
+    title: 'Cargo Stitch Trousers',
+    price: 3600,
+    category: 'Apparel',
+    subCategory: 'Trousers',
+    description: 'Contrast-stitched cargo trousers with adjustable ankle cuffs.',
+    imageUrl: '',
+    itemsRemaining: 5,
+    minOrder: '1 pc',
+  },
+  {
+    id: 'app-9',
+    title: 'Zip-Neck Pullover Sweatshirt',
+    price: 2950,
+    category: 'Apparel',
+    subCategory: 'Sweatshirts',
+    description: 'Quarter-zip sweatshirt for easy layering across cool evenings.',
+    imageUrl: '',
+    itemsRemaining: 10,
+    minOrder: '1 pc',
+  },
+  {
+    id: 'app-10',
+    title: 'Archive Edition Hoodie',
+    price: 3800,
+    category: 'Apparel',
+    subCategory: 'Hoodies',
+    description: 'Extended drop heavyweight hoodie with double-lined hood.',
+    imageUrl: '',
+    itemsRemaining: 4,
+    minOrder: '1 pc',
+  },
+  {
+    id: 'con-1',
+    title: 'Collector Archive Piece #01',
+    price: 5200,
     category: 'Consignments',
-    description: 'Hand-selected consignment outerwear piece in clean condition with statement finish.',
+    subCategory: 'Collectibles',
+    description: 'Authenticated consignment collectible kept in display-grade condition.',
     imageUrl: '',
+    itemsRemaining: 3,
     minOrder: '1 pc',
   },
   {
-    id: 'prod-3',
-    title: 'Eyewear, Cap & Bag Bundle',
-    price: 1950,
-    category: 'Accessories',
-    description: 'Versatile finishing accessories curated to pair effortlessly with apparel rotations.',
+    id: 'con-2',
+    title: 'Designer Runway Knit',
+    price: 6400,
+    category: 'Consignments',
+    subCategory: 'Designer',
+    description: 'Curated consignment designer piece with standout texture and cut.',
     imageUrl: '',
+    itemsRemaining: 2,
+    minOrder: '1 pc',
+  },
+  {
+    id: 'con-3',
+    title: 'Vintage Field Jacket',
+    price: 4900,
+    category: 'Consignments',
+    subCategory: 'Outerwear',
+    description: 'Thrifted & verified consignment jacket with timeless field details.',
+    imageUrl: '',
+    itemsRemaining: 4,
+    minOrder: '1 pc',
+  },
+  {
+    id: 'con-4',
+    title: 'Limited Edition Memorabilia',
+    price: 7500,
+    category: 'Consignments',
+    subCategory: 'Collectibles',
+    description: 'Rare consignment item sourced for collectors and enthusiasts.',
+    imageUrl: '',
+    itemsRemaining: 2,
+    minOrder: '1 pc',
+  },
+  {
+    id: 'acc-1',
+    title: 'Structured 6-Panel Cap',
+    price: 1400,
+    category: 'Accessories',
+    subCategory: 'Caps',
+    description: 'Curved-brim cap with embroidered finish and adjustable strap.',
+    imageUrl: '',
+    itemsRemaining: 15,
+    minOrder: '1 pc',
+  },
+  {
+    id: 'acc-2',
+    title: 'Acetate Frame Spectacles',
+    price: 2200,
+    category: 'Accessories',
+    subCategory: 'Spectacles',
+    description: 'Sharp optical/fashion frames with lightweight hinge comfort.',
+    imageUrl: '',
+    itemsRemaining: 9,
+    minOrder: '1 pc',
+  },
+  {
+    id: 'acc-3',
+    title: 'Knit Skimask & Crossbody Bag',
+    price: 2600,
+    category: 'Accessories',
+    subCategory: 'Skimasks',
+    description: 'Street-ready accessory pairing with breathable knit and compact carry.',
+    imageUrl: '',
+    itemsRemaining: 8,
     minOrder: '1 set',
+  },
+  {
+    id: 'acc-4',
+    title: 'Everyday Sling & Tote Bag',
+    price: 2400,
+    category: 'Accessories',
+    subCategory: 'Bags',
+    description: 'Durable daily carry bag designed for essentials and quick trips.',
+    imageUrl: '',
+    itemsRemaining: 12,
+    minOrder: '1 pc',
   },
 ];
 
+function normalizeCategory(cat: string): MainCategory {
+  const lower = cat.trim().toLowerCase();
+  if (lower.startsWith('consign')) return 'Consignments';
+  if (lower.startsWith('access')) return 'Accessories';
+  return 'Apparel';
+}
+
 export default function CloudMoreStore() {
-  const [products, setProducts] = useState<StoreProduct[]>(DEFAULT_PRODUCTS);
-  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [products, setProducts] = useState<StoreProduct[]>(SEED_PRODUCTS);
+  const [isDbBacked, setIsDbBacked] = useState(false);
+
+  const [activeMainCategory, setActiveMainCategory] = useState<'All' | MainCategory>('All');
+  const [apparelSubFilter, setApparelSubFilter] = useState<string>('All Apparel');
+  const [consignmentsSubFilter, setConsignmentsSubFilter] = useState<string>('All Consignments');
+  const [accessoriesSubFilter, setAccessoriesSubFilter] = useState<string>('All Accessories');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Add / Upload product modal state
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [newTitle, setNewTitle] = useState('');
-  const [newPrice, setNewPrice] = useState('');
-  const [newCategory, setNewCategory] = useState<'Apparel' | 'Consignments' | 'Accessories'>('Apparel');
-  const [newDescription, setNewDescription] = useState('');
-  const [newImageUrl, setNewImageUrl] = useState('');
-  const [newMinOrder, setNewMinOrder] = useState('1 pc');
+  const [expandedCategories, setExpandedCategories] = useState<Record<MainCategory, boolean>>({
+    Apparel: false,
+    Consignments: false,
+    Accessories: false,
+  });
 
-  // Click-to-order modal state
+  // Order modal state
   const [orderingProduct, setOrderingProduct] = useState<StoreProduct | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [buyerName, setBuyerName] = useState('');
@@ -86,236 +276,451 @@ export default function CloudMoreStore() {
   const [orderNotes, setOrderNotes] = useState('');
   const [orders, setOrders] = useState<SubmittedOrder[]>([]);
   const [orderSuccess, setOrderSuccess] = useState<SubmittedOrder | null>(null);
+  const [orderError, setOrderError] = useState('');
+  const [submittingOrder, setSubmittingOrder] = useState(false);
 
-  useEffect(() => {
+  const fetchProducts = async () => {
     try {
-      const savedProducts = localStorage.getItem(PRODUCTS_STORAGE_KEY);
-      if (savedProducts) {
-        const parsed = JSON.parse(savedProducts);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setProducts(parsed);
-        }
-      }
-      const savedOrders = localStorage.getItem(ORDERS_STORAGE_KEY);
-      if (savedOrders) {
-        const parsedOrders = JSON.parse(savedOrders);
-        if (Array.isArray(parsedOrders)) {
-          setOrders(parsedOrders);
-        }
+      const res = await fetch('/api/cloudmore/products', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!Array.isArray(data?.products)) return;
+      setIsDbBacked(true);
+      if (data.products.length > 0) {
+        const mapped: StoreProduct[] = data.products.map((p: StoreProduct) => ({
+          ...p,
+          category: normalizeCategory(String(p.category || 'Apparel')),
+        }));
+        setProducts(mapped);
+      } else {
+        setProducts([]);
       }
     } catch {
-      // Ignore storage read errors
+      // Keep seeded fallback items if API is unavailable
+    }
+  };
+
+  useEffect(() => {
+    fetchProducts();
+
+    try {
+      const savedOrders = localStorage.getItem(ORDERS_STORAGE_KEY);
+      if (savedOrders) {
+        const parsed = JSON.parse(savedOrders);
+        if (Array.isArray(parsed)) setOrders(parsed);
+      }
+    } catch {
+      // Ignore localStorage read errors
     }
   }, []);
 
-  const persistProducts = (updated: StoreProduct[]) => {
-    setProducts(updated);
-    try {
-      localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(updated));
-    } catch {
-      // Ignore storage write errors
-    }
+  const getSubFilterValue = (cat: MainCategory) => {
+    if (cat === 'Apparel') return apparelSubFilter;
+    if (cat === 'Consignments') return consignmentsSubFilter;
+    return accessoriesSubFilter;
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setNewImageUrl(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+  const setSubFilterValue = (cat: MainCategory, val: string) => {
+    if (cat === 'Apparel') setApparelSubFilter(val);
+    else if (cat === 'Consignments') setConsignmentsSubFilter(val);
+    else setAccessoriesSubFilter(val);
   };
 
-  const handleAddProduct = (e: React.FormEvent) => {
-    e.preventDefault();
-    const numericPrice = Number(newPrice);
-    if (!newTitle.trim() || Number.isNaN(numericPrice) || numericPrice <= 0) return;
+  const filterCategoryItems = useMemo(() => {
+    return (cat: MainCategory) => {
+      const subFilter = getSubFilterValue(cat);
+      const allLabel = `All ${cat}`;
+      const q = searchQuery.trim().toLowerCase();
 
-    const item: StoreProduct = {
-      id: `prod-${Date.now()}`,
-      title: newTitle.trim(),
-      price: numericPrice,
-      category: newCategory,
-      description: newDescription.trim() || 'Fresh CloudMore Collections listing.',
-      imageUrl: newImageUrl.trim(),
-      minOrder: newMinOrder.trim() || '1 pc',
+      return products.filter((item) => {
+        if (item.category !== cat) return false;
+        if (
+          subFilter &&
+          subFilter !== allLabel &&
+          (item.subCategory || '').toLowerCase() !== subFilter.toLowerCase()
+        ) {
+          return false;
+        }
+        if (!q) return true;
+        return (
+          item.title.toLowerCase().includes(q) ||
+          item.description.toLowerCase().includes(q) ||
+          item.category.toLowerCase().includes(q) ||
+          (item.subCategory || '').toLowerCase().includes(q)
+        );
+      });
     };
+  }, [
+    products,
+    apparelSubFilter,
+    consignmentsSubFilter,
+    accessoriesSubFilter,
+    searchQuery,
+  ]);
 
-    persistProducts([item, ...products]);
-    setNewTitle('');
-    setNewPrice('');
-    setNewCategory('Apparel');
-    setNewDescription('');
-    setNewImageUrl('');
-    setNewMinOrder('1 pc');
-    setShowAddModal(false);
+  const toggleCategoryMore = (cat: MainCategory) => {
+    setExpandedCategories((prev) => ({ ...prev, [cat]: !prev[cat] }));
   };
 
   const openOrderModal = (product: StoreProduct) => {
+    if (product.itemsRemaining <= 0) return;
     setOrderingProduct(product);
     setQuantity(1);
     setOrderSuccess(null);
+    setOrderError('');
   };
 
-  const handlePlaceOrder = (e: React.FormEvent) => {
+  const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!orderingProduct) return;
+    if (!orderingProduct || submittingOrder) return;
 
-    const qty = Math.max(1, Number(quantity) || 1);
-    const createdOrder: SubmittedOrder = {
-      orderId: `CM-${Math.floor(100000 + Math.random() * 900000)}`,
-      productTitle: orderingProduct.title,
-      unitPrice: orderingProduct.price,
-      quantity: qty,
-      totalPrice: orderingProduct.price * qty,
-      buyerName: buyerName.trim(),
-      buyerContact: buyerContact.trim(),
-      notes: orderNotes.trim(),
-      createdAt: new Date().toLocaleString(),
-    };
+    setOrderError('');
+    setSubmittingOrder(true);
 
-    const nextOrders = [createdOrder, ...orders];
-    setOrders(nextOrders);
-    setOrderSuccess(createdOrder);
-    setBuyerName('');
-    setBuyerContact('');
-    setOrderNotes('');
+    const maxQty = Math.max(1, orderingProduct.itemsRemaining);
+    const qty = Math.min(maxQty, Math.max(1, Number(quantity) || 1));
 
     try {
-      localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(nextOrders));
+      if (isDbBacked) {
+        const res = await fetch('/api/cloudmore/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            productId: orderingProduct.id,
+            quantity: qty,
+            buyerName: buyerName.trim(),
+            buyerContact: buyerContact.trim(),
+            notes: orderNotes.trim() || null,
+          }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          setOrderError(data?.error || 'Could not place order.');
+          setSubmittingOrder(false);
+          return;
+        }
+
+        const dbOrder = data.order;
+        const dbProduct = data.product as StoreProduct | undefined;
+
+        const createdOrder: SubmittedOrder = {
+          orderId: dbOrder?.orderCode || `CM-${Math.floor(100000 + Math.random() * 900000)}`,
+          productTitle: dbOrder?.productTitle || orderingProduct.title,
+          unitPrice: dbOrder?.unitPrice ?? orderingProduct.price,
+          quantity: dbOrder?.quantity ?? qty,
+          totalPrice: dbOrder?.totalPrice ?? orderingProduct.price * qty,
+          buyerName: dbOrder?.buyerName || buyerName.trim(),
+          buyerContact: dbOrder?.buyerContact || buyerContact.trim(),
+          notes: dbOrder?.notes || orderNotes.trim(),
+          createdAt: dbOrder?.createdAt
+            ? new Date(dbOrder.createdAt).toLocaleString()
+            : new Date().toLocaleString(),
+        };
+
+        if (dbProduct) {
+          setProducts((prev) =>
+            prev.map((item) =>
+              item.id === dbProduct.id
+                ? { ...item, itemsRemaining: dbProduct.itemsRemaining }
+                : item
+            )
+          );
+        } else {
+          setProducts((prev) =>
+            prev.map((item) =>
+              item.id === orderingProduct.id
+                ? { ...item, itemsRemaining: Math.max(0, item.itemsRemaining - qty) }
+                : item
+            )
+          );
+        }
+
+        const nextOrders = [createdOrder, ...orders];
+        setOrders(nextOrders);
+        setOrderSuccess(createdOrder);
+        setBuyerName('');
+        setBuyerContact('');
+        setOrderNotes('');
+
+        try {
+          localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(nextOrders));
+        } catch {
+          // Ignore localStorage write errors
+        }
+      } else {
+        const createdOrder: SubmittedOrder = {
+          orderId: `CM-${Math.floor(100000 + Math.random() * 900000)}`,
+          productTitle: orderingProduct.title,
+          unitPrice: orderingProduct.price,
+          quantity: qty,
+          totalPrice: orderingProduct.price * qty,
+          buyerName: buyerName.trim(),
+          buyerContact: buyerContact.trim(),
+          notes: orderNotes.trim(),
+          createdAt: new Date().toLocaleString(),
+        };
+
+        setProducts((prev) =>
+          prev.map((item) =>
+            item.id === orderingProduct.id
+              ? { ...item, itemsRemaining: Math.max(0, item.itemsRemaining - qty) }
+              : item
+          )
+        );
+
+        const nextOrders = [createdOrder, ...orders];
+        setOrders(nextOrders);
+        setOrderSuccess(createdOrder);
+        setBuyerName('');
+        setBuyerContact('');
+        setOrderNotes('');
+
+        try {
+          localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(nextOrders));
+        } catch {
+          // Ignore localStorage write errors
+        }
+      }
     } catch {
-      // Ignore storage write errors
+      setOrderError('Network error while submitting order.');
+    } finally {
+      setSubmittingOrder(false);
     }
   };
 
-  const filteredProducts = products.filter((item) => {
-    const matchesCategory =
-      selectedCategory === 'All' || item.category === selectedCategory;
-    const q = searchQuery.trim().toLowerCase();
-    const matchesQuery =
-      !q ||
-      item.title.toLowerCase().includes(q) ||
-      item.description.toLowerCase().includes(q) ||
-      item.category.toLowerCase().includes(q);
-    return matchesCategory && matchesQuery;
-  });
+  const renderBig9x16Card = (product: StoreProduct) => {
+    const soldOut = product.itemsRemaining <= 0;
+
+    return (
+      <div
+        key={product.id}
+        onClick={() => openOrderModal(product)}
+        className={`group relative w-full aspect-[9/16] rounded-[1.75rem] bg-slate-900/90 border border-slate-800 overflow-hidden flex flex-col justify-between shadow-2xl transition-all ${
+          soldOut
+            ? 'opacity-65 cursor-not-allowed'
+            : 'hover:border-purple-500/60 hover:-translate-y-0.5 cursor-pointer'
+        }`}
+      >
+        {product.imageUrl ? (
+          <img
+            src={product.imageUrl}
+            alt={product.title}
+            className="absolute inset-0 h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
+          />
+        ) : (
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-950/35 via-slate-950 to-slate-950 flex flex-col items-center justify-center px-4 text-center">
+            <span className="px-3 py-1 rounded-full bg-purple-500/15 border border-purple-500/30 text-[10px] font-bold uppercase tracking-widest text-purple-300">
+              9:16 • {product.subCategory || product.category}
+            </span>
+            <p className="mt-3 text-xs font-semibold text-slate-300 line-clamp-2">
+              {product.title}
+            </p>
+          </div>
+        )}
+
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/55 to-slate-950/40" />
+
+        <div className="relative z-10 p-3.5 flex items-center justify-between gap-2">
+          <span className="px-2.5 py-1 rounded-full bg-slate-950/80 border border-slate-800 text-[10px] font-bold text-purple-300 backdrop-blur-sm truncate">
+            {product.subCategory || product.category}
+          </span>
+          <span className="px-2.5 py-1 rounded-full bg-slate-950/80 border border-slate-800 text-[10px] font-semibold text-slate-200 backdrop-blur-sm whitespace-nowrap">
+            {soldOut ? 'Sold out' : `${product.itemsRemaining} left`}
+          </span>
+        </div>
+
+        <div className="relative z-10 p-3.5 space-y-2 bg-slate-950/75 backdrop-blur-sm border-t border-slate-800/70">
+          <div className="flex items-start justify-between gap-2">
+            <h4 className="text-xs sm:text-sm font-extrabold text-white leading-snug line-clamp-2">
+              {product.title}
+            </h4>
+            <span className="text-xs sm:text-sm font-black text-cyan-300 whitespace-nowrap">
+              KES {product.price.toLocaleString()}
+            </span>
+          </div>
+
+          <p className="text-[11px] text-slate-300 leading-snug line-clamp-2">
+            {product.description}
+          </p>
+
+          <div className="pt-1 flex items-center justify-between gap-2">
+            <span className="text-[10px] text-slate-400">
+              Min: {product.minOrder || '1 pc'}
+            </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-500 text-slate-950 text-[11px] font-bold">
+              <FaBagShopping /> {soldOut ? 'Out' : 'Order'}
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const renderCategorySection = (cat: MainCategory, initialLimit: number) => {
+    const matching = filterCategoryItems(cat);
+    const isExpanded = expandedCategories[cat];
+    const visibleItems = isExpanded ? matching : matching.slice(0, initialLimit);
+    const hasMoreToReveal = matching.length > initialLimit;
+
+    return (
+      <div
+        key={cat}
+        className="space-y-4 rounded-2xl bg-slate-900/45 border border-slate-800/90 p-4 sm:p-5"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
+          <div>
+            <h3 className="text-lg sm:text-xl font-extrabold text-white">{cat}</h3>
+            <p className="text-xs text-slate-400">
+              Showing {visibleItems.length} of {matching.length} {cat.toLowerCase()} items
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <label
+              htmlFor={`subfilter-${cat}`}
+              className="text-[11px] font-semibold uppercase tracking-wider text-slate-400"
+            >
+              Type:
+            </label>
+            <select
+              id={`subfilter-${cat}`}
+              value={getSubFilterValue(cat)}
+              onChange={(e) => setSubFilterValue(cat, e.target.value)}
+              className="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-semibold text-purple-200 focus:outline-none focus:border-purple-500"
+            >
+              {SUBCATEGORY_OPTIONS[cat].map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {visibleItems.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {visibleItems.map(renderBig9x16Card)}
+          </div>
+        ) : (
+          <div className="rounded-xl bg-slate-950/70 border border-slate-800/80 p-6 text-center text-xs text-slate-400">
+            No {cat.toLowerCase()} items match your current filter or search.
+          </div>
+        )}
+
+        <div className="pt-1 flex justify-center">
+          <button
+            type="button"
+            onClick={() => toggleCategoryMore(cat)}
+            className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-purple-500/40 text-xs font-bold text-purple-300 transition cursor-pointer"
+          >
+            <span>
+              {isExpanded
+                ? `Show Less ${cat}`
+                : hasMoreToReveal
+                  ? `More ${cat} (${matching.length - initialLimit} more)`
+                  : `More ${cat}`}
+            </span>
+            <FaChevronDown
+              className={`text-[11px] transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+            />
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <section id="store" className="scroll-mt-28 space-y-6">
-      {/* Store Header + Upload Product Button */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-900 pb-4">
-        <div>
-          <span className="text-xs font-bold uppercase tracking-widest text-purple-400 flex items-center gap-2">
-            <FaStore /> CloudMore Marketplace
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-white mt-1">
-            Online Store
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1">
-            Browse products, upload new items with price &amp; description, or click any item to place an order.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setShowAddModal(true)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-purple-500 hover:bg-purple-400 text-slate-950 text-xs sm:text-sm font-bold transition shadow-lg shadow-purple-500/20 shrink-0 cursor-pointer"
-        >
-          <FaPlus /> Upload / Add Product
-        </button>
+      <div className="border-b border-slate-900 pb-4">
+        <span className="text-xs font-bold uppercase tracking-widest text-purple-400 flex items-center gap-2">
+          <FaStore /> CloudMore Marketplace
+        </span>
+        <h2 className="text-2xl sm:text-3xl font-extrabold text-white mt-1">
+          Online Storefront
+        </h2>
+        <p className="text-xs sm:text-sm text-slate-400 mt-1">
+          Browse big 9:16 product slides across Apparel, Consignments, and Accessories — filter by type or click a slide to order.
+        </p>
       </div>
 
-      {/* Filter & Search Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {['All', 'Apparel', 'Consignments', 'Accessories'].map((cat) => (
-            <button
+      <div className="rounded-2xl bg-slate-900/75 border border-slate-800 p-4 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {(['All', 'Apparel', 'Consignments', 'Accessories'] as const).map((tab) => {
+              const active = activeMainCategory === tab;
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => {
+                    setActiveMainCategory(tab);
+                    if (tab !== 'All') {
+                      setExpandedCategories((prev) => ({ ...prev, [tab]: true }));
+                    }
+                  }}
+                  className={`px-4 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
+                    active
+                      ? 'bg-purple-500 text-slate-950 border-purple-400 shadow-md shadow-purple-500/20'
+                      : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
+                  }`}
+                >
+                  {tab === 'All' ? 'All (3 Lines)' : tab}
+                </button>
+              );
+            })}
+          </div>
+
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search T-shirt, trousers, sweatshirts, consignments..."
+            className="w-full lg:w-72 px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-purple-500"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-800/80">
+          {(['Apparel', 'Consignments', 'Accessories'] as MainCategory[]).map((cat) => (
+            <div
               key={cat}
-              type="button"
-              onClick={() => setSelectedCategory(cat)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
-                selectedCategory === cat
-                  ? 'bg-purple-500 text-slate-950 border-purple-400'
-                  : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
-              }`}
+              className="flex items-center justify-between gap-2 rounded-xl bg-slate-950/90 border border-slate-800 px-3 py-2"
             >
-              {cat}
-            </button>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-300">
+                <FaFilter className="text-purple-400 text-[10px]" /> {cat}
+              </span>
+              <select
+                aria-label={`Filter ${cat} type`}
+                value={getSubFilterValue(cat)}
+                onChange={(e) => {
+                  setSubFilterValue(cat, e.target.value);
+                  if (activeMainCategory === 'All') {
+                    setActiveMainCategory(cat);
+                  }
+                }}
+                className="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-semibold text-white focus:outline-none focus:border-purple-500"
+              >
+                {SUBCATEGORY_OPTIONS[cat].map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+            </div>
           ))}
         </div>
-
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search products or descriptions..."
-          className="w-full sm:w-64 px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-purple-500"
-        />
       </div>
 
-      {/* Product Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {filteredProducts.map((product) => (
-          <div
-            key={product.id}
-            onClick={() => openOrderModal(product)}
-            className="group rounded-2xl bg-slate-900/85 border border-slate-800 hover:border-purple-500/50 overflow-hidden flex flex-col justify-between transition shadow-xl cursor-pointer"
-          >
-            <div>
-              <div className="aspect-[4/3] w-full bg-slate-950 border-b border-slate-800/80 overflow-hidden flex items-center justify-center relative">
-                {product.imageUrl ? (
-                  <img
-                    src={product.imageUrl}
-                    alt={product.title}
-                    className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                ) : (
-                  <div className="text-center px-4">
-                    <span className="text-xs font-bold uppercase tracking-wider text-purple-400">
-                      {product.category}
-                    </span>
-                    <p className="text-xs text-slate-500 mt-1">
-                      Click to order or upload image
-                    </p>
-                  </div>
-                )}
-                <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-slate-950/80 border border-slate-800 text-[11px] font-semibold text-slate-200">
-                  {product.category}
-                </span>
-              </div>
+      {activeMainCategory === 'All' ? (
+        <div className="space-y-6">
+          {(['Apparel', 'Consignments', 'Accessories'] as MainCategory[]).map((cat) =>
+            renderCategorySection(cat, 3)
+          )}
+        </div>
+      ) : (
+        renderCategorySection(activeMainCategory, 9)
+      )}
 
-              <div className="p-4 space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-base font-bold text-white group-hover:text-purple-300 transition">
-                    {product.title}
-                  </h3>
-                  <span className="text-sm font-extrabold text-cyan-300 whitespace-nowrap">
-                    KES {product.price.toLocaleString()}
-                  </span>
-                </div>
-
-                <p className="text-xs text-slate-300 leading-relaxed line-clamp-3">
-                  {product.description}
-                </p>
-              </div>
-            </div>
-
-            <div className="px-4 pb-4 pt-2 flex items-center justify-between gap-2 border-t border-slate-800/60">
-              <span className="text-[11px] text-slate-400">
-                Min order: {product.minOrder || '1 pc'}
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-500/15 group-hover:bg-purple-500 text-purple-300 group-hover:text-slate-950 text-xs font-bold transition">
-                <FaBagShopping /> Order Now
-              </span>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Recent Orders Placed on This Browser */}
       {orders.length > 0 && (
         <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-4 space-y-3">
           <h3 className="text-xs font-bold uppercase tracking-wider text-purple-300">
@@ -345,120 +750,6 @@ export default function CloudMoreStore() {
         </div>
       )}
 
-      {/* Add / Upload Product Modal */}
-      {showAddModal && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setShowAddModal(false)}
-        >
-          <form
-            onSubmit={handleAddProduct}
-            onClick={(e) => e.stopPropagation()}
-            className="max-w-md w-full rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-4 shadow-2xl"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-white">Upload / Add Product</h3>
-              <button
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                className="p-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-400 hover:text-white"
-              >
-                <FaXmark />
-              </button>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
-                Product Name
-              </label>
-              <input
-                type="text"
-                required
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="e.g. Oversized Cargo Hoodie"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Price (KES)
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  required
-                  value={newPrice}
-                  onChange={(e) => setNewPrice(e.target.value)}
-                  placeholder="2500"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Category
-                </label>
-                <select
-                  value={newCategory}
-                  onChange={(e) =>
-                    setNewCategory(e.target.value as 'Apparel' | 'Consignments' | 'Accessories')
-                  }
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
-                >
-                  <option value="Apparel">Apparel</option>
-                  <option value="Consignments">Consignments</option>
-                  <option value="Accessories">Accessories</option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">
-                Description
-              </label>
-              <textarea
-                rows={3}
-                required
-                value={newDescription}
-                onChange={(e) => setNewDescription(e.target.value)}
-                placeholder="Describe fabric, condition, sizing, or consignment details..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold text-slate-300">
-                Upload Image File or Paste Image URL
-              </label>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleFileUpload}
-                className="w-full text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-800 file:text-slate-200 hover:file:bg-slate-700"
-              />
-              <input
-                type="text"
-                value={newImageUrl}
-                onChange={(e) => setNewImageUrl(e.target.value)}
-                placeholder="https://... (optional if file uploaded)"
-                className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
-              />
-            </div>
-
-            <button
-              type="submit"
-              className="w-full py-3 rounded-xl bg-purple-500 hover:bg-purple-400 text-slate-950 text-xs sm:text-sm font-bold transition cursor-pointer"
-            >
-              Publish Product to Store
-            </button>
-          </form>
-        </div>
-      )}
-
-      {/* Click-to-Order Modal */}
       {orderingProduct && (
         <div
           className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
@@ -472,12 +763,13 @@ export default function CloudMoreStore() {
               <div>
                 <span className="text-[11px] font-bold uppercase tracking-wider text-purple-400">
                   {orderingProduct.category}
+                  {orderingProduct.subCategory ? ` • ${orderingProduct.subCategory}` : ''}
                 </span>
                 <h3 className="text-lg font-bold text-white mt-0.5">
                   {orderingProduct.title}
                 </h3>
                 <p className="text-xs font-bold text-cyan-300 mt-1">
-                  KES {orderingProduct.price.toLocaleString()} each
+                  KES {orderingProduct.price.toLocaleString()} each &bull; {orderingProduct.itemsRemaining} left
                 </p>
               </div>
               <button
@@ -514,16 +806,30 @@ export default function CloudMoreStore() {
               </div>
             ) : (
               <form onSubmit={handlePlaceOrder} className="space-y-3">
+                {orderError && (
+                  <div className="rounded-lg bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs text-rose-300">
+                    {orderError}
+                  </div>
+                )}
+
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    Quantity
+                    Quantity (Max {orderingProduct.itemsRemaining})
                   </label>
                   <input
                     type="number"
                     min="1"
+                    max={orderingProduct.itemsRemaining}
                     required
                     value={quantity}
-                    onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
+                    onChange={(e) =>
+                      setQuantity(
+                        Math.min(
+                          orderingProduct.itemsRemaining,
+                          Math.max(1, Number(e.target.value) || 1)
+                        )
+                      )
+                    }
                     className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
                   />
                 </div>
@@ -578,9 +884,10 @@ export default function CloudMoreStore() {
 
                 <button
                   type="submit"
-                  className="w-full py-3 rounded-xl bg-purple-500 hover:bg-purple-400 text-slate-950 text-xs sm:text-sm font-bold transition cursor-pointer"
+                  disabled={submittingOrder}
+                  className="w-full py-3 rounded-xl bg-purple-500 hover:bg-purple-400 disabled:opacity-50 text-slate-950 text-xs sm:text-sm font-bold transition cursor-pointer"
                 >
-                  Confirm Order
+                  {submittingOrder ? 'Submitting Order...' : 'Confirm Order'}
                 </button>
               </form>
             )}

@@ -12,7 +12,7 @@ model User {
   id              String    @id @default(cuid())
   clientNumber    Int?      @default(autoincrement())
   name            String?
-  username        String?   
+  username        String?
   email           String?   @unique
   emailVerified   DateTime?
   image           String?
@@ -68,4 +68,35 @@ model CloudMoreSlide {
   videoUrl  String?
   imageUrl  String?
   updatedAt DateTime @updatedAt
+}
+
+model CloudMoreProduct {
+  id             String           @id @default(cuid())
+  title          String
+  price          Int
+  category       String           // "Apparel" | "Consignments" | "Accessories"
+  subCategory    String?          // e.g. "T-shirt", "Trousers", "Sweatshirts"
+  description    String           @db.Text
+  imageUrl       String?          @db.Text
+  itemsRemaining Int              @default(0)
+  minOrder       String?          @default("1 pc")
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  orders         CloudMoreOrder[]
+}
+
+model CloudMoreOrder {
+  id           String           @id @default(cuid())
+  orderCode    String           @unique
+  productId    String
+  productTitle String
+  unitPrice    Int
+  quantity     Int
+  totalPrice   Int
+  buyerName    String
+  buyerContact String
+  notes        String?
+  status       String           @default("PENDING")
+  createdAt    DateTime         @default(now())
+  product      CloudMoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
 }
