@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { signIn } from 'next-auth/react';
 import { FcGoogle } from 'react-icons/fc';
-import { FaGithub, FaXTwitter, FaFacebook, FaDiscord, FaLinkedin } from 'react-icons/fa6';
+import { FaGithub, FaXTwitter, FaDiscord, FaLinkedin, FaReddit } from 'react-icons/fa6';
 
 export const dynamic = 'force-dynamic';
 
@@ -80,10 +80,54 @@ function EmailSignInForm() {
   );
 }
 
+type Provider = 'google' | 'github' | 'twitter' | 'linkedin' | 'discord' | 'reddit';
+
+const providers: {
+  id: Provider;
+  label: string;
+  icon: React.ReactNode;
+  color: string;
+}[] = [
+  {
+    id: 'google',
+    label: 'Google',
+    icon: <FcGoogle className="text-xl" />,
+    color: 'hover:border-slate-500',
+  },
+  {
+    id: 'github',
+    label: 'GitHub',
+    icon: <FaGithub className="text-xl text-white" />,
+    color: 'hover:border-slate-500',
+  },
+  {
+    id: 'twitter',
+    label: 'X',
+    icon: <FaXTwitter className="text-xl text-white" />,
+    color: 'hover:border-white/40',
+  },
+  {
+    id: 'linkedin',
+    label: 'LinkedIn',
+    icon: <FaLinkedin className="text-xl text-blue-400" />,
+    color: 'hover:border-blue-500',
+  },
+  {
+    id: 'discord',
+    label: 'Discord',
+    icon: <FaDiscord className="text-xl text-indigo-400" />,
+    color: 'hover:border-indigo-500',
+  },
+  {
+    id: 'reddit',
+    label: 'Reddit',
+    icon: <FaReddit className="text-xl text-orange-500" />,
+    color: 'hover:border-orange-500',
+  },
+];
+
 export default function ClientLoginPage() {
-  const handleSocialLogin = async (
-    provider: 'google' | 'github' | 'twitter' | 'linkedin'
-  ) => {
+  const handleSocialLogin = async (provider: Provider) => {
     await signIn(provider, { callbackUrl: '/hub' });
   };
 
@@ -100,68 +144,28 @@ export default function ClientLoginPage() {
         {/* Email Magic Link Form */}
         <EmailSignInForm />
 
-        <div className="flex items-center my-2">
+        <div className="flex items-center">
           <div className="flex-grow border-t border-slate-800" />
-          <span className="px-3 text-xs text-slate-500 uppercase tracking-widest">Or OAuth</span>
+          <span className="px-3 text-xs text-slate-500 uppercase tracking-widest">
+            Sign in with
+          </span>
           <div className="flex-grow border-t border-slate-800" />
         </div>
 
-        {/* Google */}
-        <button
-          type="button"
-          onClick={() => handleSocialLogin('google')}
-          className="w-full py-3 px-4 bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-xl text-xs font-semibold text-slate-200 flex items-center justify-center gap-3 transition shadow-sm"
-        >
-          <FcGoogle className="text-base" /> Continue with Google
-        </button>
-
-        {/* GitHub */}
-        <button
-          type="button"
-          onClick={() => handleSocialLogin('github')}
-          className="w-full py-3 px-4 bg-slate-950 hover:bg-slate-800 border border-slate-700 hover:border-slate-500 rounded-xl text-xs font-semibold text-slate-200 flex items-center justify-center gap-3 transition shadow-sm"
-        >
-          <FaGithub className="text-base text-white" /> Continue with GitHub
-        </button>
-
-        {/* X (Twitter) */}
-        <button
-          type="button"
-          onClick={() => handleSocialLogin('twitter')}
-          className="w-full py-3 px-4 bg-slate-950 hover:bg-slate-800 border border-slate-700 hover:border-white/30 rounded-xl text-xs font-semibold text-slate-200 flex items-center justify-center gap-3 transition shadow-sm"
-        >
-          <FaXTwitter className="text-base text-white" /> Continue with X
-        </button>
-
-        {/* LinkedIn — now active */}
-        <button
-          type="button"
-          onClick={() => handleSocialLogin('linkedin')}
-          className="w-full py-3 px-4 bg-slate-950 hover:bg-slate-800 border border-blue-700/50 hover:border-blue-500 rounded-xl text-xs font-semibold text-slate-200 flex items-center justify-center gap-3 transition shadow-sm"
-        >
-          <FaLinkedin className="text-base text-blue-400" /> Continue with LinkedIn
-        </button>
-
-        {/* Coming Soon */}
-        <div className="space-y-2">
-          <p className="text-center text-[10px] uppercase font-bold tracking-widest text-slate-600">
-            Coming Soon
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            {[
-              { icon: <FaFacebook className="text-sm text-blue-500/40" />, label: 'Meta' },
-              { icon: <FaDiscord className="text-sm text-indigo-400/40" />, label: 'Discord' },
-            ].map(({ icon, label }) => (
-              <div
-                key={label}
-                title={`${label} — Coming Soon`}
-                className="py-2.5 px-3 bg-slate-950/50 border border-slate-800/50 rounded-xl text-xs font-medium text-slate-600 flex items-center justify-center gap-2 cursor-not-allowed opacity-50"
-              >
-                {icon}
-                <span className="hidden sm:inline">{label}</span>
-              </div>
-            ))}
-          </div>
+        {/* Provider Icon Grid */}
+        <div className="grid grid-cols-3 gap-3">
+          {providers.map(({ id, label, icon, color }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => handleSocialLogin(id)}
+              title={`Sign in with ${label}`}
+              className={`flex flex-col items-center justify-center gap-1.5 py-3 px-2 bg-slate-950 hover:bg-slate-800 border border-slate-800 ${color} rounded-xl transition`}
+            >
+              {icon}
+              <span className="text-[10px] font-semibold text-slate-400">{label}</span>
+            </button>
+          ))}
         </div>
 
         <div className="text-center text-xs text-slate-400 pt-2">
