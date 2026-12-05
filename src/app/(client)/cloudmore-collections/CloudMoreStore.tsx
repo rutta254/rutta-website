@@ -1,7 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { FaMagnifyingGlass, FaStore, FaXmark } from 'react-icons/fa6';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  FaChevronLeft,
+  FaChevronRight,
+  FaMagnifyingGlass,
+  FaStore,
+  FaXmark,
+} from 'react-icons/fa6';
 import {
   AspectRatioOption,
   CloudMoreStoreItem,
@@ -18,12 +24,23 @@ function getAspectClass(ratio?: AspectRatioOption): string {
   return ratio === '9:16' ? 'aspect-[9/16]' : 'aspect-[3/4]';
 }
 
+function getItemImages(item: CloudMoreStoreItem): string[] {
+  const combined = [
+    ...(Array.isArray(item.imageUrls) ? item.imageUrls : []),
+    ...(item.imageUrl ? [item.imageUrl] : []),
+  ].filter(Boolean);
+  return Array.from(new Set(combined));
+}
+
 export default function CloudMoreStore() {
   const [items, setItems] = useState<CloudMoreStoreItem[]>(INITIAL_STORE_ITEMS);
   const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>('All');
   const [selectedSubCategory, setSelectedSubCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeItem, setActiveItem] = useState<CloudMoreStoreItem | null>(null);
+  const [activeAngleIndex, setActiveAngleIndex] = useState(0);
+
+  const touchStartXRef = useRef<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -44,6 +61,7 @@ export default function CloudMoreStore() {
             stock?: number;
             description: string;
             imageUrl?: string | null;
+            imageUrls?: string[] | null;
             aspectRatio?: AspectRatioOption | null;
           }) => {
             const cat: StoreCategory =
@@ -56,6 +74,14 @@ export default function CloudMoreStore() {
                 ? p.subCategory
                 : subList[0];
             const ratio: AspectRatioOption = p.aspectRatio === '9:16' ? '9:16' : '3:4';
+            const rawGallery = Array.isArray(p.imageUrls)
+              ? p.imageUrls.filter(Boolean)
+              : [];
+            const primaryImg = p.imageUrl || rawGallery[0] || undefined;
+            const gallery = primaryImg
+              ? Array.from(new Set([primaryImg, ...rawGallery]))
+              : rawGallery;
+
             return {
               id: p.id,
               title: p.title,
@@ -65,7 +91,8 @@ export default function CloudMoreStore() {
               price: Number(p.price) || 0,
               stock: Number(p.itemsRemaining ?? p.stock ?? 1),
               description: p.description || '',
-              imageUrl: p.imageUrl || undefined,
+              imageUrl: primaryImg,
+              imageUrls: gallery,
               aspectRatio: ratio,
             };
           }
@@ -114,6 +141,40 @@ export default function CloudMoreStore() {
   const handleCategoryChange = (cat: CategoryFilter) => {
     setSelectedCategory(cat);
     setSelectedSubCategory('All');
+  };
+
+  const openItemDetails = (item: CloudMoreStoreItem) => {
+    setActiveItem(item);
+    setActiveAngleIndex(0);
+  };
+
+  const modalImages = activeItem ? getItemImages(activeItem) : [];
+  const safeAngleIndex =
+    modalImages.length > 0 ? activeAngleIndex % modalImages.length : 0;
+
+  const stepAngle = (delta: number) => {
+    if (modalImages.length <= 1) return;
+    setActiveAngleIndex(
+      (prev) => (prev + delta + modalImages.length) % modalImages.length
+    );
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartXRef.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartXRef.current === null) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
+    const diff = endX - touchStartXRef.current;
+    touchStartXRef.current = null;
+    if (Math.abs(diff) > 40) {
+      if (diff < 0) {
+        stepAngle(1);
+      } else {
+        stepAngle(-1);
+      }
+    }
   };
 
   return (
@@ -202,6 +263,9 @@ export default function CloudMoreStore() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-start">
           {filteredItems.map((item) => {
             const ratio: AspectRatioOption = item.aspectRatio === '9:16' ? '9:16' : '3:4';
+            const itemImages = getItemImages(item);
+            const coverSrc = itemImages[0];
+
             return (
               <article
                 key={item.id}
@@ -209,13 +273,14 @@ export default function CloudMoreStore() {
               >
                 <div>
                   <div
-                    className={`w-full ${getAspectClass(
+                    onClick={() => openItemDetails(item)}
+                    className={`relative w-full ${getAspectClass(
                       ratio
-                    )} bg-slate-950 border-b border-slate-800/80 overflow-hidden flex items-center justify-center p-2`}
+                    )} bg-slate-950 border-b border-slate-800/80 overflow-hidden flex items-center justify-center p-2 cursor-pointer`}
                   >
-                    {item.imageUrl ? (
+                    {coverSrc ? (
                       <img
-                        src={item.imageUrl}
+                        src={coverSrc}
                         alt={item.title}
                         className="h-full w-full object-contain rounded-lg"
                       />
@@ -228,6 +293,12 @@ export default function CloudMoreStore() {
                           {ratio} frame &bull; Photo ready for upload
                         </p>
                       </div>
+                    )}
+
+                    {itemImages.length > 1 && (
+                      <span className="absolute bottom-3 right-3 px-2.5 py-1 rounded-full bg-slate-950/85 border border-slate-700 text-[10px] font-bold text-purple-300">
+                        {itemImages.length} angles
+                      </span>
                     )}
                   </div>
 
@@ -263,7 +334,7 @@ export default function CloudMoreStore() {
 
                   <button
                     type="button"
-                    onClick={() => setActiveItem(item)}
+                    onClick={() => openItemDetails(item)}
                     className="px-3.5 py-2 rounded-xl bg-purple-500 hover:bg-purple-400 text-slate-950 text-xs font-extrabold transition cursor-pointer"
                   >
                     Details
@@ -275,25 +346,27 @@ export default function CloudMoreStore() {
         </div>
       )}
 
-      {/* eBay-Style Item Detail Modal */}
+      {/* eBay-Style Item Detail Modal with Multi-Angle Swipe & Thumbnails */}
       {activeItem && (
         <div
           className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setActiveItem(null)}
         >
           <div
-            className="max-w-md w-full rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden shadow-2xl"
+            className="max-w-md w-full max-h-[90vh] overflow-y-auto rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div
-              className={`w-full max-h-[60vh] ${getAspectClass(
+              onTouchStart={handleTouchStart}
+              onTouchEnd={handleTouchEnd}
+              className={`relative w-full max-h-[55vh] ${getAspectClass(
                 activeItem.aspectRatio
-              )} mx-auto bg-slate-950 border-b border-slate-800 flex items-center justify-center overflow-hidden p-2`}
+              )} mx-auto bg-slate-950 border-b border-slate-800 flex items-center justify-center overflow-hidden p-2 select-none`}
             >
-              {activeItem.imageUrl ? (
+              {modalImages.length > 0 ? (
                 <img
-                  src={activeItem.imageUrl}
-                  alt={activeItem.title}
+                  src={modalImages[safeAngleIndex]}
+                  alt={`${activeItem.title} angle ${safeAngleIndex + 1}`}
                   className="h-full w-full object-contain rounded-lg"
                 />
               ) : (
@@ -301,7 +374,57 @@ export default function CloudMoreStore() {
                   {activeItem.category} &bull; {activeItem.subCategory}
                 </span>
               )}
+
+              {modalImages.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => stepAngle(-1)}
+                    aria-label="Previous angle"
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 p-2 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-slate-700 text-white text-xs transition cursor-pointer"
+                  >
+                    <FaChevronLeft />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => stepAngle(1)}
+                    aria-label="Next angle"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-2 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-slate-700 text-white text-xs transition cursor-pointer"
+                  >
+                    <FaChevronRight />
+                  </button>
+                  <span className="absolute bottom-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-slate-950/85 border border-slate-700 text-[10px] font-bold text-slate-200">
+                    Angle {safeAngleIndex + 1} / {modalImages.length} &bull; Swipe
+                  </span>
+                </>
+              )}
             </div>
+
+            {modalImages.length > 1 && (
+              <div className="px-5 pt-3 flex items-center gap-2 overflow-x-auto">
+                {modalImages.map((src, idx) => {
+                  const isCurrent = idx === safeAngleIndex;
+                  return (
+                    <button
+                      key={`${src.slice(0, 24)}-${idx}`}
+                      type="button"
+                      onClick={() => setActiveAngleIndex(idx)}
+                      className={`w-12 h-14 rounded-lg bg-slate-950 border p-0.5 shrink-0 overflow-hidden transition cursor-pointer ${
+                        isCurrent
+                          ? 'border-purple-400 ring-1 ring-purple-400'
+                          : 'border-slate-800 opacity-65 hover:opacity-100'
+                      }`}
+                    >
+                      <img
+                        src={src}
+                        alt={`Angle ${idx + 1}`}
+                        className="h-full w-full object-contain"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             <div className="p-5 space-y-4">
               <div className="flex items-start justify-between gap-4">

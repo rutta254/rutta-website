@@ -87,6 +87,7 @@ export type CloudMoreStoreItem = {
   stock: number;
   description: string;
   imageUrl?: string;
+  imageUrls?: string[];
   aspectRatio?: AspectRatioOption;
 };
 

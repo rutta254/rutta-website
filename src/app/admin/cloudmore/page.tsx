@@ -21,6 +21,21 @@ const CONDITIONS: Array<'New' | 'Thrifted' | 'Verified Consignment'> = [
 ];
 const ASPECT_RATIOS: AspectRatioOption[] = ['3:4', '9:16'];
 
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('Invalid file data'));
+      }
+    };
+    reader.onerror = () => reject(reader.error || new Error('Failed to read file'));
+    reader.readAsDataURL(file);
+  });
+}
+
 export default function CloudMoAdminPage() {
   const {
     slides,
@@ -40,7 +55,7 @@ export default function CloudMoAdminPage() {
   const [price, setPrice] = useState('');
   const [stock, setStock] = useState('1');
   const [description, setDescription] = useState('');
-  const [imageUrl, setImageUrl] = useState('');
+  const [imageUrls, setImageUrls] = useState<string[]>([]);
   const [storeNotice, setStoreNotice] = useState('');
   const [storeError, setStoreError] = useState('');
   const [submittingItem, setSubmittingItem] = useState(false);
@@ -64,6 +79,7 @@ export default function CloudMoAdminPage() {
             stock?: number;
             description: string;
             imageUrl?: string | null;
+            imageUrls?: string[] | null;
           }) => {
             const cat: StoreCategory =
               p.category === 'Consignments' || p.category === 'Accessories'
@@ -73,6 +89,12 @@ export default function CloudMoAdminPage() {
             const sub =
               p.subCategory && subList.includes(p.subCategory) ? p.subCategory : subList[0];
             const ratio: AspectRatioOption = p.aspectRatio === '9:16' ? '9:16' : '3:4';
+            const gallery = Array.isArray(p.imageUrls)
+              ? p.imageUrls.filter(Boolean)
+              : p.imageUrl
+              ? [p.imageUrl]
+              : [];
+
             return {
               id: p.id,
               title: p.title,
@@ -83,7 +105,8 @@ export default function CloudMoAdminPage() {
               price: Number(p.price) || 0,
               stock: Number(p.itemsRemaining ?? p.stock ?? 1),
               description: p.description || '',
-              imageUrl: p.imageUrl || undefined,
+              imageUrl: gallery[0] || undefined,
+              imageUrls: gallery,
             };
           }
         );
@@ -108,20 +131,26 @@ export default function CloudMoAdminPage() {
     }
   };
 
-  const handleProductImageChange = (file?: File) => {
+  const handleProductImagesChange = async (files?: FileList | null) => {
     setStoreError('');
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setStoreError('Please choose an image file for the store listing.');
+    if (!files || files.length === 0) return;
+
+    const validFiles = Array.from(files).filter((file) => file.type.startsWith('image/'));
+    if (validFiles.length === 0) {
+      setStoreError('Please choose valid image file(s) for the store listing.');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setImageUrl(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+
+    try {
+      const encoded = await Promise.all(validFiles.map((file) => readFileAsDataUrl(file)));
+      setImageUrls((prev) => [...prev, ...encoded]);
+    } catch {
+      setStoreError('Could not read one or more selected images.');
+    }
+  };
+
+  const handleRemoveAngle = (indexToRemove: number) => {
+    setImageUrls((prev) => prev.filter((_, idx) => idx !== indexToRemove));
   };
 
   const handleAddStoreItem = async (e: React.FormEvent) => {
@@ -144,6 +173,7 @@ export default function CloudMoAdminPage() {
 
     setSubmittingItem(true);
     try {
+      const primaryImage = imageUrls[0] || undefined;
       const payload = {
         title: cleanTitle,
         category,
@@ -156,7 +186,8 @@ export default function CloudMoAdminPage() {
         description:
           description.trim() ||
           `${cleanTitle} (${subCategory}) in ${condition} condition.`,
-        imageUrl: imageUrl || undefined,
+        imageUrl: primaryImage,
+        imageUrls,
       };
 
       let createdItem: CloudMoreStoreItem = {
@@ -174,10 +205,14 @@ export default function CloudMoAdminPage() {
           const data = await res.json();
           const saved = data?.product ?? data;
           if (saved?.id) {
+            const savedGallery = Array.isArray(saved.imageUrls)
+              ? saved.imageUrls.filter(Boolean)
+              : createdItem.imageUrls;
             createdItem = {
               ...createdItem,
               id: String(saved.id),
-              imageUrl: saved.imageUrl || createdItem.imageUrl,
+              imageUrl: saved.imageUrl || savedGallery?.[0] || createdItem.imageUrl,
+              imageUrls: savedGallery,
               aspectRatio: saved.aspectRatio === '9:16' ? '9:16' : createdItem.aspectRatio,
             };
           }
@@ -191,9 +226,11 @@ export default function CloudMoAdminPage() {
       setPrice('');
       setStock('1');
       setDescription('');
-      setImageUrl('');
+      setImageUrls([]);
       setStoreNotice(
-        `Added "${cleanTitle}" (${aspectRatio}) under ${category} > ${subCategory}.`
+        `Added "${cleanTitle}" (${imageUrls.length} ${
+          imageUrls.length === 1 ? 'angle' : 'angles'
+        }, ${aspectRatio}) under ${category} > ${subCategory}.`
       );
     } finally {
       setSubmittingItem(false);
@@ -369,7 +406,7 @@ export default function CloudMoAdminPage() {
               2. Upload eBay-Style Store Items (Apparel, Consignments &amp; Accessories)
             </h2>
             <p className="text-xs text-slate-400">
-              Add listings with photo, 3:4 or 9:16 ratio, category, sub-category, condition, description, stock, and price.
+              Add single or multiple camera-angle photos, pick 3:4 or 9:16 ratio, and set category, condition, stock, and price.
             </p>
           </div>
 
@@ -522,29 +559,45 @@ export default function CloudMoAdminPage() {
 
               <div className="space-y-2">
                 <label className="block text-xs font-semibold text-slate-300">
-                  Listing Picture ({aspectRatio})
+                  Listing Pictures ({aspectRatio}) — Select 1 or Multiple Angles
                 </label>
                 <input
                   type="file"
                   accept="image/*"
+                  multiple
                   onChange={(e) => {
-                    const file = e.target.files?.[0];
+                    const files = e.target.files;
+                    void handleProductImagesChange(files);
                     e.currentTarget.value = '';
-                    handleProductImageChange(file);
                   }}
                   className="block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-purple-500 file:text-slate-950 hover:file:bg-purple-400 cursor-pointer"
                 />
-                {imageUrl && (
-                  <div
-                    className={`mt-2 ${
-                      aspectRatio === '9:16' ? 'aspect-[9/16] h-32' : 'aspect-[3/4] h-32'
-                    } rounded-xl bg-slate-950 border border-slate-800 overflow-hidden p-1 flex items-center justify-center`}
-                  >
-                    <img
-                      src={imageUrl}
-                      alt="Listing preview"
-                      className="h-full w-full object-contain rounded-lg"
-                    />
+
+                {imageUrls.length > 0 && (
+                  <div className="flex flex-wrap gap-2.5 pt-1">
+                    {imageUrls.map((src, idx) => (
+                      <div
+                        key={`${src.slice(0, 24)}-${idx}`}
+                        className="relative group w-20 h-24 rounded-xl bg-slate-950 border border-slate-800 overflow-hidden p-1 flex items-center justify-center"
+                      >
+                        <img
+                          src={src}
+                          alt={`Angle ${idx + 1}`}
+                          className="h-full w-full object-contain rounded-lg"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveAngle(idx)}
+                          aria-label={`Remove angle ${idx + 1}`}
+                          className="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-slate-950/90 border border-slate-700 text-[10px] font-bold text-rose-300 hover:text-white cursor-pointer"
+                        >
+                          &times;
+                        </button>
+                        <span className="absolute bottom-1 left-1 px-1.5 py-0.2 rounded bg-slate-950/85 text-[9px] font-semibold text-slate-300">
+                          #{idx + 1}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
@@ -570,53 +623,70 @@ export default function CloudMoAdminPage() {
               </div>
 
               <div className="space-y-2.5 max-h-[540px] overflow-y-auto pr-1">
-                {storeItems.map((item) => (
-                  <div
-                    key={item.id}
-                    className="rounded-xl bg-slate-950 border border-slate-800 p-3 flex items-center justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-12 h-16 rounded-lg bg-slate-900 border border-slate-800 overflow-hidden flex items-center justify-center shrink-0 p-0.5">
-                        {item.imageUrl ? (
-                          <img
-                            src={item.imageUrl}
-                            alt={item.title}
-                            className="h-full w-full object-contain"
-                          />
-                        ) : (
-                          <span className="text-[10px] font-bold text-purple-400">
-                            {item.subCategory.slice(0, 3)}
-                          </span>
-                        )}
-                      </div>
+                {storeItems.map((item) => {
+                  const angleCount =
+                    Array.isArray(item.imageUrls) && item.imageUrls.length > 0
+                      ? item.imageUrls.length
+                      : item.imageUrl
+                      ? 1
+                      : 0;
+                  const thumbSrc =
+                    (Array.isArray(item.imageUrls) && item.imageUrls[0]) ||
+                    item.imageUrl;
 
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                          <span className="px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 font-bold">
-                            {item.category} &bull; {item.subCategory}
-                          </span>
-                          <span className="text-slate-400">
-                            {item.condition} &bull; {item.aspectRatio || '3:4'}
-                          </span>
-                        </div>
-                        <p className="text-xs font-bold text-white truncate mt-0.5">
-                          {item.title}
-                        </p>
-                        <p className="text-[11px] text-slate-400">
-                          ${item.price.toFixed(2)} &bull; {item.stock} in stock
-                        </p>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveStoreItem(item.id, item.title)}
-                      className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-[11px] font-bold shrink-0 transition cursor-pointer"
+                  return (
+                    <div
+                      key={item.id}
+                      className="rounded-xl bg-slate-950 border border-slate-800 p-3 flex items-center justify-between gap-3"
                     >
-                      Remove
-                    </button>
-                  </div>
-                ))}
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-12 h-16 rounded-lg bg-slate-900 border border-slate-800 overflow-hidden flex items-center justify-center shrink-0 p-0.5">
+                          {thumbSrc ? (
+                            <img
+                              src={thumbSrc}
+                              alt={item.title}
+                              className="h-full w-full object-contain"
+                            />
+                          ) : (
+                            <span className="text-[10px] font-bold text-purple-400">
+                              {item.subCategory.slice(0, 3)}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                            <span className="px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 font-bold">
+                              {item.category} &bull; {item.subCategory}
+                            </span>
+                            <span className="text-slate-400">
+                              {item.condition} &bull; {item.aspectRatio || '3:4'}
+                            </span>
+                            {angleCount > 0 && (
+                              <span className="text-cyan-300 font-semibold">
+                                &bull; {angleCount} {angleCount === 1 ? 'photo' : 'photos'}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs font-bold text-white truncate mt-0.5">
+                            {item.title}
+                          </p>
+                          <p className="text-[11px] text-slate-400">
+                            ${item.price.toFixed(2)} &bull; {item.stock} in stock
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveStoreItem(item.id, item.title)}
+                        className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-[11px] font-bold shrink-0 transition cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
