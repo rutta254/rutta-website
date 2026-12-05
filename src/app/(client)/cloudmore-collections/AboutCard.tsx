@@ -8,23 +8,23 @@ export default function AboutCard() {
   return (
     <div
       id={about.id}
-      className="lg:col-span-5 scroll-mt-24 rounded-2xl bg-slate-900/80 border border-slate-800 p-6 sm:p-7 space-y-4 shadow-xl"
+      className="lg:col-span-5 scroll-mt-20 rounded-2xl bg-slate-900/80 border border-slate-800 p-4 space-y-2 shadow-lg"
     >
       <div className="flex items-center justify-between gap-2">
         <span
-          className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ${about.badgeBg}`}
+          className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${about.badgeBg}`}
         >
           {about.badge}
         </span>
         <div
-          className={`w-10 h-10 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-center ${about.accent}`}
+          className={`w-8 h-8 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-center ${about.accent}`}
         >
-          <FaShirt className="text-base" />
+          <FaShirt className="text-xs" />
         </div>
       </div>
 
-      <h2 className="text-xl font-bold text-white">{about.title}</h2>
-      <p className="text-sm text-slate-400 leading-relaxed">{about.description}</p>
+      <h2 className="text-base sm:text-lg font-bold text-white leading-snug">{about.title}</h2>
+      <p className="text-xs text-slate-400 leading-relaxed">{about.description}</p>
     </div>
   );
 }
