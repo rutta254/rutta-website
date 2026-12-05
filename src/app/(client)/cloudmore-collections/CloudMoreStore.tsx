@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FaMagnifyingGlass, FaStore, FaXmark } from 'react-icons/fa6';
 import {
+  AspectRatioOption,
   CloudMoreStoreItem,
   INITIAL_STORE_ITEMS,
   STORE_SUBCATEGORIES,
@@ -12,6 +13,10 @@ import {
 type CategoryFilter = 'All' | StoreCategory;
 
 const CATEGORIES: CategoryFilter[] = ['All', 'Apparel', 'Consignments', 'Accessories'];
+
+function getAspectClass(ratio?: AspectRatioOption): string {
+  return ratio === '9:16' ? 'aspect-[9/16]' : 'aspect-[3/4]';
+}
 
 export default function CloudMoreStore() {
   const [items, setItems] = useState<CloudMoreStoreItem[]>(INITIAL_STORE_ITEMS);
@@ -39,6 +44,7 @@ export default function CloudMoreStore() {
             stock?: number;
             description: string;
             imageUrl?: string | null;
+            aspectRatio?: AspectRatioOption | null;
           }) => {
             const cat: StoreCategory =
               p.category === 'Consignments' || p.category === 'Accessories'
@@ -49,6 +55,7 @@ export default function CloudMoreStore() {
               p.subCategory && subList.includes(p.subCategory)
                 ? p.subCategory
                 : subList[0];
+            const ratio: AspectRatioOption = p.aspectRatio === '9:16' ? '9:16' : '3:4';
             return {
               id: p.id,
               title: p.title,
@@ -59,6 +66,7 @@ export default function CloudMoreStore() {
               stock: Number(p.itemsRemaining ?? p.stock ?? 1),
               description: p.description || '',
               imageUrl: p.imageUrl || undefined,
+              aspectRatio: ratio,
             };
           }
         );
@@ -191,70 +199,79 @@ export default function CloudMoreStore() {
           No listings matched your filter. Try another category or clear your search.
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filteredItems.map((item) => (
-            <article
-              key={item.id}
-              className="rounded-2xl bg-slate-900/85 border border-slate-800 hover:border-purple-500/40 overflow-hidden flex flex-col justify-between transition shadow-lg"
-            >
-              <div>
-                <div className="aspect-[4/3] bg-slate-950 border-b border-slate-800/80 overflow-hidden flex items-center justify-center">
-                  {item.imageUrl ? (
-                    <img
-                      src={item.imageUrl}
-                      alt={item.title}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="text-center px-4">
-                      <span className="text-xs font-bold uppercase tracking-wider text-purple-400">
-                        {item.subCategory}
-                      </span>
-                      <p className="text-[11px] text-slate-500 mt-1">
-                        Photo ready for upload
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                <div className="p-4 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                    <span className="px-2.5 py-0.5 rounded-full bg-purple-500/15 border border-purple-500/30 text-purple-300 font-bold">
-                      {item.category} &bull; {item.subCategory}
-                    </span>
-                    <span className="text-slate-400 font-medium">{item.condition}</span>
-                  </div>
-
-                  <h3 className="text-base font-bold text-white leading-snug">
-                    {item.title}
-                  </h3>
-
-                  <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
-                    {item.description}
-                  </p>
-                </div>
-              </div>
-
-              <div className="px-4 pb-4 pt-2 border-t border-slate-800/70 flex items-center justify-between gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-start">
+          {filteredItems.map((item) => {
+            const ratio: AspectRatioOption = item.aspectRatio === '9:16' ? '9:16' : '3:4';
+            return (
+              <article
+                key={item.id}
+                className="rounded-2xl bg-slate-900/85 border border-slate-800 hover:border-purple-500/40 overflow-hidden flex flex-col justify-between transition shadow-lg"
+              >
                 <div>
-                  <div className="text-lg font-black text-white">
-                    ${item.price.toFixed(2)}
+                  <div
+                    className={`w-full ${getAspectClass(
+                      ratio
+                    )} bg-slate-950 border-b border-slate-800/80 overflow-hidden flex items-center justify-center p-2`}
+                  >
+                    {item.imageUrl ? (
+                      <img
+                        src={item.imageUrl}
+                        alt={item.title}
+                        className="h-full w-full object-contain rounded-lg"
+                      />
+                    ) : (
+                      <div className="text-center px-4">
+                        <span className="text-xs font-bold uppercase tracking-wider text-purple-400">
+                          {item.subCategory}
+                        </span>
+                        <p className="text-[11px] text-slate-500 mt-1">
+                          {ratio} frame &bull; Photo ready for upload
+                        </p>
+                      </div>
+                    )}
                   </div>
-                  <div className="text-[11px] text-slate-400">
-                    {item.stock > 0 ? `${item.stock} available` : 'Out of stock'}
+
+                  <div className="p-4 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <span className="px-2.5 py-0.5 rounded-full bg-purple-500/15 border border-purple-500/30 text-purple-300 font-bold">
+                        {item.category} &bull; {item.subCategory}
+                      </span>
+                      <span className="text-slate-400 font-medium">
+                        {item.condition} &bull; {ratio}
+                      </span>
+                    </div>
+
+                    <h3 className="text-base font-bold text-white leading-snug">
+                      {item.title}
+                    </h3>
+
+                    <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
+                      {item.description}
+                    </p>
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setActiveItem(item)}
-                  className="px-3.5 py-2 rounded-xl bg-purple-500 hover:bg-purple-400 text-slate-950 text-xs font-extrabold transition cursor-pointer"
-                >
-                  Details
-                </button>
-              </div>
-            </article>
-          ))}
+                <div className="px-4 pb-4 pt-2 border-t border-slate-800/70 flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-lg font-black text-white">
+                      ${item.price.toFixed(2)}
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      {item.stock > 0 ? `${item.stock} available` : 'Out of stock'}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveItem(item)}
+                    className="px-3.5 py-2 rounded-xl bg-purple-500 hover:bg-purple-400 text-slate-950 text-xs font-extrabold transition cursor-pointer"
+                  >
+                    Details
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
 
@@ -265,15 +282,19 @@ export default function CloudMoreStore() {
           onClick={() => setActiveItem(null)}
         >
           <div
-            className="max-w-lg w-full rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden shadow-2xl"
+            className="max-w-md w-full rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="aspect-[16/10] bg-slate-950 border-b border-slate-800 flex items-center justify-center overflow-hidden">
+            <div
+              className={`w-full max-h-[60vh] ${getAspectClass(
+                activeItem.aspectRatio
+              )} mx-auto bg-slate-950 border-b border-slate-800 flex items-center justify-center overflow-hidden p-2`}
+            >
               {activeItem.imageUrl ? (
                 <img
                   src={activeItem.imageUrl}
                   alt={activeItem.title}
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-contain rounded-lg"
                 />
               ) : (
                 <span className="text-xs font-bold uppercase tracking-wider text-purple-400">

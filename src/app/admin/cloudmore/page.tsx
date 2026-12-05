@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useCloudMoreAdmin } from '../components/cloudmore/useCloudMoreAdmin';
 import {
+  AspectRatioOption,
   CloudMoreStoreItem,
   INITIAL_STORE_ITEMS,
   STORE_SUBCATEGORIES,
@@ -18,6 +19,7 @@ const CONDITIONS: Array<'New' | 'Thrifted' | 'Verified Consignment'> = [
   'Thrifted',
   'Verified Consignment',
 ];
+const ASPECT_RATIOS: AspectRatioOption[] = ['3:4', '9:16'];
 
 export default function CloudMoAdminPage() {
   const {
@@ -34,6 +36,7 @@ export default function CloudMoAdminPage() {
   const [category, setCategory] = useState<StoreCategory>('Apparel');
   const [subCategory, setSubCategory] = useState<string>(STORE_SUBCATEGORIES.Apparel[0]);
   const [condition, setCondition] = useState<'New' | 'Thrifted' | 'Verified Consignment'>('New');
+  const [aspectRatio, setAspectRatio] = useState<AspectRatioOption>('3:4');
   const [price, setPrice] = useState('');
   const [stock, setStock] = useState('1');
   const [description, setDescription] = useState('');
@@ -55,6 +58,7 @@ export default function CloudMoAdminPage() {
             category?: StoreCategory;
             subCategory?: string | null;
             condition?: 'New' | 'Thrifted' | 'Verified Consignment';
+            aspectRatio?: AspectRatioOption | null;
             price: number;
             itemsRemaining?: number;
             stock?: number;
@@ -68,12 +72,14 @@ export default function CloudMoAdminPage() {
             const subList = STORE_SUBCATEGORIES[cat];
             const sub =
               p.subCategory && subList.includes(p.subCategory) ? p.subCategory : subList[0];
+            const ratio: AspectRatioOption = p.aspectRatio === '9:16' ? '9:16' : '3:4';
             return {
               id: p.id,
               title: p.title,
               category: cat,
               subCategory: sub,
               condition: p.condition || (cat === 'Consignments' ? 'Verified Consignment' : 'New'),
+              aspectRatio: ratio,
               price: Number(p.price) || 0,
               stock: Number(p.itemsRemaining ?? p.stock ?? 1),
               description: p.description || '',
@@ -143,10 +149,13 @@ export default function CloudMoAdminPage() {
         category,
         subCategory,
         condition,
+        aspectRatio,
         price: numericPrice,
         stock: numericStock,
         itemsRemaining: numericStock,
-        description: description.trim() || `${cleanTitle} (${subCategory}) in ${condition} condition.`,
+        description:
+          description.trim() ||
+          `${cleanTitle} (${subCategory}) in ${condition} condition.`,
         imageUrl: imageUrl || undefined,
       };
 
@@ -169,6 +178,7 @@ export default function CloudMoAdminPage() {
               ...createdItem,
               id: String(saved.id),
               imageUrl: saved.imageUrl || createdItem.imageUrl,
+              aspectRatio: saved.aspectRatio === '9:16' ? '9:16' : createdItem.aspectRatio,
             };
           }
         }
@@ -182,7 +192,9 @@ export default function CloudMoAdminPage() {
       setStock('1');
       setDescription('');
       setImageUrl('');
-      setStoreNotice(`Added "${cleanTitle}" under ${category} > ${subCategory}.`);
+      setStoreNotice(
+        `Added "${cleanTitle}" (${aspectRatio}) under ${category} > ${subCategory}.`
+      );
     } finally {
       setSubmittingItem(false);
     }
@@ -357,7 +369,7 @@ export default function CloudMoAdminPage() {
               2. Upload eBay-Style Store Items (Apparel, Consignments &amp; Accessories)
             </h2>
             <p className="text-xs text-slate-400">
-              Add listings with photo, category, sub-category, condition, description, stock, and price.
+              Add listings with photo, 3:4 or 9:16 ratio, category, sub-category, condition, description, stock, and price.
             </p>
           </div>
 
@@ -427,7 +439,7 @@ export default function CloudMoAdminPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="space-y-1">
                   <label className="block text-xs font-semibold text-slate-300">
                     Price ($)
@@ -467,11 +479,28 @@ export default function CloudMoAdminPage() {
                         e.target.value as 'New' | 'Thrifted' | 'Verified Consignment'
                       )
                     }
-                    className="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-fuchsia-500 focus:outline-none px-2.5 py-2 text-xs text-white"
+                    className="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-fuchsia-500 focus:outline-none px-2 py-2 text-xs text-white"
                   >
                     {CONDITIONS.map((cond) => (
                       <option key={cond} value={cond}>
                         {cond}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-slate-300">
+                    Ratio
+                  </label>
+                  <select
+                    value={aspectRatio}
+                    onChange={(e) => setAspectRatio(e.target.value as AspectRatioOption)}
+                    className="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-fuchsia-500 focus:outline-none px-2 py-2 text-xs text-white"
+                  >
+                    {ASPECT_RATIOS.map((ratio) => (
+                      <option key={ratio} value={ratio}>
+                        {ratio === '3:4' ? '3:4 (1200×1600)' : '9:16 (1080×1920)'}
                       </option>
                     ))}
                   </select>
@@ -493,7 +522,7 @@ export default function CloudMoAdminPage() {
 
               <div className="space-y-2">
                 <label className="block text-xs font-semibold text-slate-300">
-                  Listing Picture
+                  Listing Picture ({aspectRatio})
                 </label>
                 <input
                   type="file"
@@ -506,11 +535,15 @@ export default function CloudMoAdminPage() {
                   className="block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-purple-500 file:text-slate-950 hover:file:bg-purple-400 cursor-pointer"
                 />
                 {imageUrl && (
-                  <div className="mt-2 h-28 w-28 rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
+                  <div
+                    className={`mt-2 ${
+                      aspectRatio === '9:16' ? 'aspect-[9/16] h-32' : 'aspect-[3/4] h-32'
+                    } rounded-xl bg-slate-950 border border-slate-800 overflow-hidden p-1 flex items-center justify-center`}
+                  >
                     <img
                       src={imageUrl}
                       alt="Listing preview"
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-contain rounded-lg"
                     />
                   </div>
                 )}
@@ -543,12 +576,12 @@ export default function CloudMoAdminPage() {
                     className="rounded-xl bg-slate-950 border border-slate-800 p-3 flex items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-12 h-12 rounded-lg bg-slate-900 border border-slate-800 overflow-hidden flex items-center justify-center shrink-0">
+                      <div className="w-12 h-16 rounded-lg bg-slate-900 border border-slate-800 overflow-hidden flex items-center justify-center shrink-0 p-0.5">
                         {item.imageUrl ? (
                           <img
                             src={item.imageUrl}
                             alt={item.title}
-                            className="h-full w-full object-cover"
+                            className="h-full w-full object-contain"
                           />
                         ) : (
                           <span className="text-[10px] font-bold text-purple-400">
@@ -562,7 +595,9 @@ export default function CloudMoAdminPage() {
                           <span className="px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 font-bold">
                             {item.category} &bull; {item.subCategory}
                           </span>
-                          <span className="text-slate-400">{item.condition}</span>
+                          <span className="text-slate-400">
+                            {item.condition} &bull; {item.aspectRatio || '3:4'}
+                          </span>
                         </div>
                         <p className="text-xs font-bold text-white truncate mt-0.5">
                           {item.title}
