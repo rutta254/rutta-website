@@ -29,7 +29,6 @@ export default function AdminLandingPage() {
 
   const [avatarUrl, setAvatarUrl] = useState('');
   const [sessionMode, setSessionMode] = useState<SessionToggleMode>('admin');
-  const [clientTargetHref, setClientTargetHref] = useState('/hub');
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   useEffect(() => {
@@ -121,12 +120,7 @@ export default function AdminLandingPage() {
           </div>
 
           {sessionMode === 'client' ? (
-            <ClientSessionBanner
-              username={ADMIN_USERNAME}
-              userId={ADMIN_USER_ID}
-              clientTargetHref={clientTargetHref}
-              onSelectClientTarget={setClientTargetHref}
-            />
+            <ClientSessionBanner href="/hub" />
           ) : (
             <AdminSessionSlides />
           )}
