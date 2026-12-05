@@ -4,7 +4,7 @@ export const dynamic = 'force-dynamic';
 
 import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
-import { AdminSectionId, MAX_INLINE_IMAGE_BYTES } from './types';
+import { MAX_INLINE_IMAGE_BYTES } from './types';
 import AdminHeaderBar from './components/AdminHeaderBar';
 import AdminSessionSlides from './components/AdminSessionSlides';
 import ClientSessionBanner from './components/ClientSessionBanner';
@@ -12,7 +12,8 @@ import AdminFooterBar from './components/AdminFooterBar';
 
 type SessionToggleMode = 'admin' | 'client';
 
-const USERNAME_STORAGE_KEY = 'rutta_admin_username_v1';
+const ADMIN_USERNAME = 'the Sub-Saharan';
+const ADMIN_USER_ID = 'RG000';
 const AVATAR_STORAGE_KEY = 'rutta_admin_avatar_v1';
 
 function formatTimer(totalSeconds: number): string {
@@ -26,14 +27,10 @@ export default function AdminLandingPage() {
   const sessionHook = useSession();
   const session = sessionHook?.data ?? null;
 
-  const [username, setUsername] = useState('the Sub-Saharan');
-  const [usernameInput, setUsernameInput] = useState('the Sub-Saharan');
   const [avatarUrl, setAvatarUrl] = useState('');
   const [sessionMode, setSessionMode] = useState<SessionToggleMode>('admin');
   const [clientTargetHref, setClientTargetHref] = useState('/hub');
-  const [selectedSection, setSelectedSection] = useState<AdminSectionId | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -44,11 +41,6 @@ export default function AdminLandingPage() {
 
   useEffect(() => {
     try {
-      const savedUsername = localStorage.getItem(USERNAME_STORAGE_KEY);
-      if (savedUsername) {
-        setUsername(savedUsername);
-        setUsernameInput(savedUsername);
-      }
       const savedAvatar = localStorage.getItem(AVATAR_STORAGE_KEY);
       if (savedAvatar) {
         setAvatarUrl(savedAvatar);
@@ -62,29 +54,10 @@ export default function AdminLandingPage() {
     }
   }, [session?.user?.image]);
 
-  const handleSaveUsername = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = usernameInput.trim();
-    if (!cleaned) return;
-    setUsername(cleaned);
-    try {
-      localStorage.setItem(USERNAME_STORAGE_KEY, cleaned);
-    } catch {
-      // Ignore storage errors
-    }
-    setNotice(`Admin username set to "${cleaned}".`);
-  };
-
   const handleAvatarChange = (file: File | undefined) => {
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setNotice('Please select a valid image file for your profile picture.');
-      return;
-    }
-    if (file.size > MAX_INLINE_IMAGE_BYTES) {
-      setNotice('Profile picture must be 2 MB or smaller.');
-      return;
-    }
+    if (!file.type.startsWith('image/')) return;
+    if (file.size > MAX_INLINE_IMAGE_BYTES) return;
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -94,97 +67,73 @@ export default function AdminLandingPage() {
         } catch {
           // Ignore storage errors
         }
-        setNotice('Profile picture updated.');
       }
     };
     reader.readAsDataURL(file);
   };
 
-  const sessionUser = session?.user as
-    | { id?: string; clientNumber?: string; email?: string | null }
-    | undefined;
-  const userId = sessionUser?.clientNumber || sessionUser?.id || 'RG000';
   const formattedTimer = formatTimer(elapsedSeconds);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between p-4 sm:p-8">
-      <div className="max-w-6xl mx-auto w-full space-y-6">
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between px-4 py-4 sm:px-8 sm:py-5">
+      <div className="max-w-6xl mx-auto w-full flex-1 flex flex-col justify-between gap-4">
         <AdminHeaderBar
-          userId={userId}
-          username={username}
-          usernameInput={usernameInput}
+          userId={ADMIN_USER_ID}
+          username={ADMIN_USERNAME}
           avatarUrl={avatarUrl}
-          email={sessionUser?.email}
-          onUsernameInputChange={setUsernameInput}
-          onSaveUsername={handleSaveUsername}
           onAvatarChange={handleAvatarChange}
         />
 
-        <section className="rounded-2xl bg-slate-900/90 border border-slate-800 p-6 space-y-6">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="space-y-1.5">
-              <span className="text-xs font-bold uppercase tracking-widest text-cyan-400">
-                Admin Landing Hub
-              </span>
-              <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
-                Welcome Mr. Universe
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-400">
-                Signed in as <span className="text-white font-semibold">{username}</span> ({userId}).
-                Switch between Admin Session and Client Session without logging in again.
-              </p>
+        <section className="rounded-2xl bg-slate-900/90 border border-slate-800 p-5 sm:p-6 space-y-5 my-auto">
+          <div className="text-center space-y-1">
+            <div className="text-xs font-bold uppercase tracking-widest text-cyan-400">
+              Admin Landing Page
             </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setSessionMode('admin')}
-                className={`px-4 py-3 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer ${
-                  sessionMode === 'admin'
-                    ? 'bg-cyan-500 text-slate-950 border-cyan-400 shadow-lg shadow-cyan-500/20'
-                    : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
-                }`}
-              >
-                Admin Session
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSessionMode('client')}
-                className={`px-4 py-3 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer ${
-                  sessionMode === 'client'
-                    ? 'bg-emerald-400 text-slate-950 border-emerald-300 shadow-lg shadow-emerald-400/20'
-                    : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
-                }`}
-              >
-                View as Client
-              </button>
-            </div>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
+              Welcome Mr. Universe
+            </h1>
           </div>
 
-          {notice && (
-            <div className="rounded-xl bg-cyan-500/10 border border-cyan-500/30 px-4 py-2.5 text-xs font-medium text-cyan-200">
-              {notice}
-            </div>
-          )}
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => setSessionMode('admin')}
+              className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer ${
+                sessionMode === 'admin'
+                  ? 'bg-cyan-500 text-slate-950 border-cyan-400'
+                  : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
+              }`}
+            >
+              Admin Session
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSessionMode('client')}
+              className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer ${
+                sessionMode === 'client'
+                  ? 'bg-emerald-400 text-slate-950 border-emerald-300'
+                  : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
+              }`}
+            >
+              View as Client
+            </button>
+          </div>
 
           {sessionMode === 'client' ? (
             <ClientSessionBanner
-              username={username}
-              userId={userId}
+              username={ADMIN_USERNAME}
+              userId={ADMIN_USER_ID}
               clientTargetHref={clientTargetHref}
               onSelectClientTarget={setClientTargetHref}
             />
           ) : (
-            <AdminSessionSlides
-              selectedSection={selectedSection}
-              onSelectSection={setSelectedSection}
-            />
+            <AdminSessionSlides />
           )}
         </section>
-      </div>
 
-      <AdminFooterBar formattedTimer={formattedTimer} />
+        <AdminFooterBar formattedTimer={formattedTimer} />
+      </div>
     </div>
   );
 }
