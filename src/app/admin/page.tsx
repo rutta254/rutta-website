@@ -4,14 +4,11 @@ export const dynamic = 'force-dynamic';
 
 import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
-import { ADMIN_SLIDES, AdminSectionId, MAX_INLINE_IMAGE_BYTES } from './types';
+import { AdminSectionId, MAX_INLINE_IMAGE_BYTES } from './types';
 import AdminHeaderBar from './components/AdminHeaderBar';
 import AdminSessionSlides from './components/AdminSessionSlides';
 import ClientSessionBanner from './components/ClientSessionBanner';
 import AdminFooterBar from './components/AdminFooterBar';
-import { useCloudMoreAdmin } from './components/cloudmore/useCloudMoreAdmin';
-import CloudMoreSlidesPanel from './components/cloudmore/CloudMoreSlidesPanel';
-import CloudMoreStorePanel from './components/cloudmore/CloudMoreStorePanel';
 
 type SessionToggleMode = 'admin' | 'client';
 
@@ -34,11 +31,9 @@ export default function AdminLandingPage() {
   const [avatarUrl, setAvatarUrl] = useState('');
   const [sessionMode, setSessionMode] = useState<SessionToggleMode>('admin');
   const [clientTargetHref, setClientTargetHref] = useState('/hub');
-  const [selectedSection, setSelectedSection] = useState<AdminSectionId | null>('cloudmore');
+  const [selectedSection, setSelectedSection] = useState<AdminSectionId | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [notice, setNotice] = useState('');
-
-  const cm = useCloudMoreAdmin();
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -110,7 +105,6 @@ export default function AdminLandingPage() {
     | undefined;
   const userId = sessionUser?.clientNumber || sessionUser?.id || 'RG000';
   const formattedTimer = formatTimer(elapsedSeconds);
-  const activeSlideMeta = ADMIN_SLIDES.find((item) => item.id === selectedSection);
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between p-4 sm:p-8">
@@ -188,81 +182,6 @@ export default function AdminLandingPage() {
             />
           )}
         </section>
-
-        {sessionMode === 'admin' && activeSlideMeta && activeSlideMeta.id !== 'cloudmore' && (
-          <section className="rounded-2xl bg-slate-900 border border-slate-800 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <span className={`text-xs font-bold uppercase tracking-wider ${activeSlideMeta.accentText}`}>
-                Selected Section
-              </span>
-              <h2 className="text-xl font-extrabold text-white mt-0.5">{activeSlideMeta.title}</h2>
-              <p className="text-xs text-slate-400 mt-1">{activeSlideMeta.subtitle}</p>
-            </div>
-            <a
-              href={activeSlideMeta.href}
-              className={`px-4 py-2.5 rounded-xl text-xs font-bold transition ${activeSlideMeta.accentBtn}`}
-            >
-              Go to {activeSlideMeta.title} &rarr;
-            </a>
-          </section>
-        )}
-
-        {sessionMode === 'admin' && selectedSection === 'cloudmore' && (
-          <div className="space-y-6">
-            <CloudMoreSlidesPanel
-              slides={cm.slides}
-              statusMessage={cm.statusMessage}
-              slideError={cm.slideError}
-              savingPlatform={cm.savingPlatform}
-              onUpdateSlideState={cm.updateSlideState}
-              onFileUpload={cm.handleFileUpload}
-              onSaveUrls={cm.handleSaveUrls}
-              onResetAnimation={cm.handleResetAnimation}
-            />
-
-            <CloudMoreStorePanel
-              products={cm.products}
-              orders={cm.orders}
-              storeMessage={cm.storeMessage}
-              storeError={cm.storeError}
-              submittingProduct={cm.submittingProduct}
-              title={cm.title}
-              price={cm.price}
-              category={cm.category}
-              subCategory={cm.subCategory}
-              description={cm.description}
-              imageUrl={cm.imageUrl}
-              itemsRemaining={cm.itemsRemaining}
-              minOrder={cm.minOrder}
-              editingId={cm.editingId}
-              editPrice={cm.editPrice}
-              editItemsRemaining={cm.editItemsRemaining}
-              editDescription={cm.editDescription}
-              editSubCategory={cm.editSubCategory}
-              editImageUrl={cm.editImageUrl}
-              onTitleChange={cm.setTitle}
-              onPriceChange={cm.setPrice}
-              onCategoryChange={cm.setCategory}
-              onSubCategoryChange={cm.setSubCategory}
-              onDescriptionChange={cm.setDescription}
-              onImageUrlChange={cm.setImageUrl}
-              onItemsRemainingChange={cm.setItemsRemaining}
-              onMinOrderChange={cm.setMinOrder}
-              onProductImageFile={cm.handleProductImageFile}
-              onCreateProduct={cm.handleCreateProduct}
-              onRefresh={cm.loadStoreData}
-              onStartEdit={cm.startEditingProduct}
-              onCancelEdit={() => cm.setEditingId(null)}
-              onSaveEdit={cm.handleSaveProductEdit}
-              onDeleteProduct={cm.handleDeleteProduct}
-              onEditPriceChange={cm.setEditPrice}
-              onEditItemsRemainingChange={cm.setEditItemsRemaining}
-              onEditDescriptionChange={cm.setEditDescription}
-              onEditSubCategoryChange={cm.setEditSubCategory}
-              onEditImageUrlChange={cm.setEditImageUrl}
-            />
-          </div>
-        )}
       </div>
 
       <AdminFooterBar formattedTimer={formattedTimer} />
