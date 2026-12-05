@@ -6,7 +6,6 @@ import GitHubProvider from "next-auth/providers/github";
 import TwitterProvider from "next-auth/providers/twitter";
 import LinkedInProvider from "next-auth/providers/linkedin";
 import DiscordProvider from "next-auth/providers/discord";
-import RedditProvider from "next-auth/providers/reddit";
 import EmailProvider from "next-auth/providers/email";
 import { prisma } from "@/lib/prisma";
 
@@ -48,10 +47,6 @@ export const authOptions: NextAuthOptions = {
     DiscordProvider({
       clientId: process.env.DISCORD_CLIENT_ID!,
       clientSecret: process.env.DISCORD_CLIENT_SECRET!,
-    }),
-    RedditProvider({
-      clientId: process.env.REDDIT_CLIENT_ID!,
-      clientSecret: process.env.REDDIT_CLIENT_SECRET!,
     }),
   ],
   pages: {

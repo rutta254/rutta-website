@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { signIn } from 'next-auth/react';
 import { FcGoogle } from 'react-icons/fc';
-import { FaGithub, FaXTwitter, FaDiscord, FaLinkedin, FaReddit } from 'react-icons/fa6';
+import { FaGithub, FaXTwitter, FaDiscord, FaLinkedin } from 'react-icons/fa6';
 
 export const dynamic = 'force-dynamic';
 
@@ -80,7 +80,7 @@ function EmailSignInForm() {
   );
 }
 
-type Provider = 'google' | 'github' | 'twitter' | 'linkedin' | 'discord' | 'reddit';
+type Provider = 'google' | 'github' | 'twitter' | 'linkedin' | 'discord';
 
 const providers: {
   id: Provider;
@@ -118,12 +118,6 @@ const providers: {
     icon: <FaDiscord className="text-xl text-indigo-400" />,
     color: 'hover:border-indigo-500',
   },
-  {
-    id: 'reddit',
-    label: 'Reddit',
-    icon: <FaReddit className="text-xl text-orange-500" />,
-    color: 'hover:border-orange-500',
-  },
 ];
 
 export default function ClientLoginPage() {
@@ -141,7 +135,6 @@ export default function ClientLoginPage() {
           </p>
         </div>
 
-        {/* Email Magic Link Form */}
         <EmailSignInForm />
 
         <div className="flex items-center">
@@ -152,18 +145,18 @@ export default function ClientLoginPage() {
           <div className="flex-grow border-t border-slate-800" />
         </div>
 
-        {/* Provider Icon Grid */}
-        <div className="grid grid-cols-3 gap-3">
+        {/* Provider Icon Grid — 5 providers in a grid */}
+        <div className="grid grid-cols-5 gap-2">
           {providers.map(({ id, label, icon, color }) => (
             <button
               key={id}
               type="button"
               onClick={() => handleSocialLogin(id)}
               title={`Sign in with ${label}`}
-              className={`flex flex-col items-center justify-center gap-1.5 py-3 px-2 bg-slate-950 hover:bg-slate-800 border border-slate-800 ${color} rounded-xl transition`}
+              className={`flex flex-col items-center justify-center gap-1.5 py-3 px-1 bg-slate-950 hover:bg-slate-800 border border-slate-800 ${color} rounded-xl transition`}
             >
               {icon}
-              <span className="text-[10px] font-semibold text-slate-400">{label}</span>
+              <span className="text-[9px] font-semibold text-slate-400">{label}</span>
             </button>
           ))}
         </div>
