@@ -91,7 +91,7 @@ export const ADMIN_SLIDES: AdminSlideItem[] = [
     id: 'cloudmore',
     title: 'CloudMore',
     subtitle: 'Apparel, consignments storefront & 9:16 social slides',
-    href: '/cloudmore-collections',
+    href: '/admin/cloudmore',
     accentCard: 'border-fuchsia-500/30 hover:border-fuchsia-400',
     accentBadge: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30',
     accentText: 'text-fuchsia-400',
