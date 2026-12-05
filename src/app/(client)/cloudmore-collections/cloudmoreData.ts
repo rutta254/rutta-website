@@ -19,49 +19,6 @@ export type GalleryItem = {
   postUrl?: string;
 };
 
-export const GALLERY_ITEMS: GalleryItem[] = [
-  {
-    id: 'cm-01',
-    title: 'Heavyweight Hoodies & Street Staples',
-    category: 'Apparel',
-    platform: 'TikTok',
-    tag: 'Fit Check • New & Thrifted',
-    statusLabel: 'Featured Drop',
-    caption:
-      'Fresh apparel rotation featuring structured hoodies, outerwear, and everyday staples previewed in our latest fit check.',
-  },
-  {
-    id: 'cm-02',
-    title: 'Curated Designer & Collector Consignment',
-    category: 'Consignments',
-    platform: 'Instagram',
-    tag: 'Consignment • Verified',
-    statusLabel: 'Inquire via DM',
-    caption:
-      'Selected consignment pieces including collectibles, limited-edition items, designer garments, and statement accessories.',
-  },
-  {
-    id: 'cm-03',
-    title: 'Outerwear, Jackets & Tracksets',
-    category: 'Apparel',
-    platform: 'Instagram',
-    tag: 'Apparel • Lookbook',
-    statusLabel: 'Available / Restocking',
-    caption:
-      'Layering pieces across jackets, sweaters, vests, jeans, and tracksuits—curated for clean silhouettes and daily wear.',
-  },
-  {
-    id: 'cm-04',
-    title: 'Accessories, Eyewear, Caps & Bags',
-    category: 'Consignments',
-    platform: 'TikTok',
-    tag: 'Consignment & Accessories',
-    statusLabel: 'Spotlight Clip',
-    caption:
-      'Finishing touches from caps, spectacles, skimasks, and bags to memorabilia, artwork, and jewelry consignment finds.',
-  },
-];
-
 export const OFFERINGS = [
   {
     id: 'about',
@@ -84,8 +41,132 @@ export const OFFERINGS = [
     description:
       'At CloudMore we deal with both thrifted and new apparels and consignment items.',
     highlights: [
-      'Apparel: caps, spectacles, skimasks, t-shirts, vests, hoodies, shoes, shorts, jeans, jackets, sweaters, tracksuits, socks, gloves, scarves, bags and more',
-      'Consignment: collectibles, limited-edition items, antiques, memorabilia, artwork, designer pieces, jewelry and more',
+      'Apparel: T-shirts, socks, shoes, caps, sweatshirts, jackets, trousers, hoodies, shorts, ski masks',
+      'Consignments: collectibles, designers, antiques',
+      'Accessories: electronics, bags, jewelry, spectacles',
     ],
+  },
+];
+
+export type StoreCategory = 'Apparel' | 'Consignments' | 'Accessories';
+
+export const STORE_SUBCATEGORIES: Record<StoreCategory, string[]> = {
+  Apparel: [
+    'T-shirts',
+    'Socks',
+    'Shoes',
+    'Caps',
+    'Sweatshirts',
+    'Jackets',
+    'Trousers',
+    'Hoodies',
+    'Shorts',
+    'Ski masks',
+  ],
+  Consignments: [
+    'Collectibles',
+    'Designers',
+    'Antiques',
+  ],
+  Accessories: [
+    'Electronics',
+    'Bags',
+    'Jewelry',
+    'Spectacles',
+  ],
+};
+
+export type CloudMoreStoreItem = {
+  id: string;
+  title: string;
+  category: StoreCategory;
+  subCategory: string;
+  condition: 'New' | 'Thrifted' | 'Verified Consignment';
+  price: number;
+  stock: number;
+  description: string;
+  imageUrl?: string;
+};
+
+export const INITIAL_STORE_ITEMS: CloudMoreStoreItem[] = [
+  {
+    id: 'cm-app-1',
+    title: 'Heavyweight Boxy Graphic Tee',
+    category: 'Apparel',
+    subCategory: 'T-shirts',
+    condition: 'New',
+    price: 25,
+    stock: 8,
+    description: '280gsm combed cotton tee with relaxed drop shoulders and crisp chest print.',
+  },
+  {
+    id: 'cm-app-2',
+    title: 'Structured 6-Panel Cotton Cap',
+    category: 'Apparel',
+    subCategory: 'Caps',
+    condition: 'New',
+    price: 18,
+    stock: 6,
+    description: 'Adjustable strapback cap in washed twill with subtle tonal embroidery.',
+  },
+  {
+    id: 'cm-app-3',
+    title: 'Knit Balaclava Ski Mask',
+    category: 'Apparel',
+    subCategory: 'Ski masks',
+    condition: 'New',
+    price: 20,
+    stock: 10,
+    description: 'Soft ribbed cold-weather ski mask designed for comfortable everyday fit.',
+  },
+  {
+    id: 'cm-cons-1',
+    title: 'Archive Designer Overshirt',
+    category: 'Consignments',
+    subCategory: 'Designers',
+    condition: 'Verified Consignment',
+    price: 95,
+    stock: 1,
+    description: 'Authenticated consignment designer piece in great condition with clean hardware.',
+  },
+  {
+    id: 'cm-cons-2',
+    title: 'Vintage Brass Tabletop Compass',
+    category: 'Consignments',
+    subCategory: 'Antiques',
+    condition: 'Verified Consignment',
+    price: 65,
+    stock: 2,
+    description: 'Classic antique brass piece with natural patina for display or collection.',
+  },
+  {
+    id: 'cm-acc-1',
+    title: 'Retro Acetate Spectacle Frames',
+    category: 'Accessories',
+    subCategory: 'Spectacles',
+    condition: 'New',
+    price: 35,
+    stock: 5,
+    description: 'Lightweight clear-lens frames with reinforced hinges and protective case.',
+  },
+  {
+    id: 'cm-acc-2',
+    title: 'Crossbody Utility Sling Bag',
+    category: 'Accessories',
+    subCategory: 'Bags',
+    condition: 'New',
+    price: 42,
+    stock: 4,
+    description: 'Water-resistant everyday bag with organized zip pockets and adjustable strap.',
+  },
+  {
+    id: 'cm-acc-3',
+    title: 'Stainless Curb Chain & Ring Set',
+    category: 'Accessories',
+    subCategory: 'Jewelry',
+    condition: 'New',
+    price: 30,
+    stock: 7,
+    description: 'Tarnish-resistant polished jewelry set built for daily wear.',
   },
 ];

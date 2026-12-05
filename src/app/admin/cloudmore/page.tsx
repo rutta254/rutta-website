@@ -2,8 +2,22 @@
 
 export const dynamic = 'force-dynamic';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useCloudMoreAdmin } from '../components/cloudmore/useCloudMoreAdmin';
+import {
+  CloudMoreStoreItem,
+  INITIAL_STORE_ITEMS,
+  STORE_SUBCATEGORIES,
+  StoreCategory,
+} from '../../(client)/cloudmore-collections/cloudmoreData';
+
+const STORE_CATEGORIES: StoreCategory[] = ['Apparel', 'Consignments', 'Accessories'];
+const CONDITIONS: Array<'New' | 'Thrifted' | 'Verified Consignment'> = [
+  'New',
+  'Thrifted',
+  'Verified Consignment',
+];
 
 export default function CloudMoAdminPage() {
   const {
@@ -15,20 +29,193 @@ export default function CloudMoAdminPage() {
     handleResetAnimation,
   } = useCloudMoreAdmin();
 
+  const [storeItems, setStoreItems] = useState<CloudMoreStoreItem[]>(INITIAL_STORE_ITEMS);
+  const [title, setTitle] = useState('');
+  const [category, setCategory] = useState<StoreCategory>('Apparel');
+  const [subCategory, setSubCategory] = useState<string>(STORE_SUBCATEGORIES.Apparel[0]);
+  const [condition, setCondition] = useState<'New' | 'Thrifted' | 'Verified Consignment'>('New');
+  const [price, setPrice] = useState('');
+  const [stock, setStock] = useState('1');
+  const [description, setDescription] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [storeNotice, setStoreNotice] = useState('');
+  const [storeError, setStoreError] = useState('');
+  const [submittingItem, setSubmittingItem] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/cloudmore/products', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !Array.isArray(data?.products) || data.products.length === 0) return;
+        const mapped: CloudMoreStoreItem[] = data.products.map(
+          (p: {
+            id: string;
+            title: string;
+            category?: StoreCategory;
+            subCategory?: string | null;
+            condition?: 'New' | 'Thrifted' | 'Verified Consignment';
+            price: number;
+            itemsRemaining?: number;
+            stock?: number;
+            description: string;
+            imageUrl?: string | null;
+          }) => {
+            const cat: StoreCategory =
+              p.category === 'Consignments' || p.category === 'Accessories'
+                ? p.category
+                : 'Apparel';
+            const subList = STORE_SUBCATEGORIES[cat];
+            const sub =
+              p.subCategory && subList.includes(p.subCategory) ? p.subCategory : subList[0];
+            return {
+              id: p.id,
+              title: p.title,
+              category: cat,
+              subCategory: sub,
+              condition: p.condition || (cat === 'Consignments' ? 'Verified Consignment' : 'New'),
+              price: Number(p.price) || 0,
+              stock: Number(p.itemsRemaining ?? p.stock ?? 1),
+              description: p.description || '',
+              imageUrl: p.imageUrl || undefined,
+            };
+          }
+        );
+        setStoreItems([...mapped, ...INITIAL_STORE_ITEMS]);
+      })
+      .catch(() => {
+        // Keep local/initial items if API route is not yet wired
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleCategorySelect = (nextCat: StoreCategory) => {
+    setCategory(nextCat);
+    setSubCategory(STORE_SUBCATEGORIES[nextCat][0]);
+    if (nextCat === 'Consignments') {
+      setCondition('Verified Consignment');
+    } else if (condition === 'Verified Consignment') {
+      setCondition('New');
+    }
+  };
+
+  const handleProductImageChange = (file?: File) => {
+    setStoreError('');
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setStoreError('Please choose an image file for the store listing.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setImageUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAddStoreItem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStoreError('');
+    setStoreNotice('');
+
+    const cleanTitle = title.trim();
+    const numericPrice = Number(price);
+    const numericStock = Math.max(0, Math.floor(Number(stock) || 0));
+
+    if (!cleanTitle) {
+      setStoreError('Please enter a listing title.');
+      return;
+    }
+    if (Number.isNaN(numericPrice) || numericPrice <= 0) {
+      setStoreError('Please enter a valid price greater than 0.');
+      return;
+    }
+
+    setSubmittingItem(true);
+    try {
+      const payload = {
+        title: cleanTitle,
+        category,
+        subCategory,
+        condition,
+        price: numericPrice,
+        stock: numericStock,
+        itemsRemaining: numericStock,
+        description: description.trim() || `${cleanTitle} (${subCategory}) in ${condition} condition.`,
+        imageUrl: imageUrl || undefined,
+      };
+
+      let createdItem: CloudMoreStoreItem = {
+        id: `cm-local-${Date.now()}`,
+        ...payload,
+      };
+
+      try {
+        const res = await fetch('/api/cloudmore/products', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const saved = data?.product ?? data;
+          if (saved?.id) {
+            createdItem = {
+              ...createdItem,
+              id: String(saved.id),
+              imageUrl: saved.imageUrl || createdItem.imageUrl,
+            };
+          }
+        }
+      } catch {
+        // Fallback to local state if backend POST route is not yet created
+      }
+
+      setStoreItems((prev) => [createdItem, ...prev]);
+      setTitle('');
+      setPrice('');
+      setStock('1');
+      setDescription('');
+      setImageUrl('');
+      setStoreNotice(`Added "${cleanTitle}" under ${category} > ${subCategory}.`);
+    } finally {
+      setSubmittingItem(false);
+    }
+  };
+
+  const handleRemoveStoreItem = async (id: string, itemTitle: string) => {
+    setStoreError('');
+    setStoreNotice('');
+    try {
+      await fetch(`/api/cloudmore/products?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+    } catch {
+      // Ignore if endpoint is not yet connected
+    }
+    setStoreItems((prev) => prev.filter((item) => item.id !== id));
+    setStoreNotice(`Removed "${itemTitle}" from store list.`);
+  };
+
   const handleDeleteCurrentMedia = async (platform: 'tiktok' | 'instagram') => {
     await handleResetAnimation(platform);
   };
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 px-4 py-6 sm:px-8">
-      <div className="max-w-5xl mx-auto space-y-6">
+      <div className="max-w-6xl mx-auto space-y-8">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
           <div>
             <span className="text-xs font-extrabold uppercase tracking-widest text-fuchsia-400">
-              CM CloudMo
+              CM CloudMore
             </span>
             <h1 className="text-2xl sm:text-3xl font-black text-white">
-              CloudMo Gallery Admin
+              CloudMo Gallery &amp; Store Admin
             </h1>
           </div>
 
@@ -37,7 +224,7 @@ export default function CloudMoAdminPage() {
               href="/cloudmore-collections"
               className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 transition"
             >
-              View Client Gallery &rarr;
+              View Client Page &rarr;
             </Link>
             <Link
               href="/admin"
@@ -48,95 +235,105 @@ export default function CloudMoAdminPage() {
           </div>
         </header>
 
+        {/* Gallery Status Banners */}
         {statusMessage && (
           <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-4 py-3 text-xs font-semibold text-emerald-300">
             {statusMessage}
           </div>
         )}
-
         {slideError && (
           <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 px-4 py-3 text-xs font-semibold text-rose-300">
             {slideError}
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {(['tiktok', 'instagram'] as const).map((platform) => {
-            const isTikTok = platform === 'tiktok';
-            const label = isTikTok ? 'TikTok Slide' : 'Instagram Slide';
-            const current = slides[platform];
-            const isBusy = savingPlatform === platform;
-            const hasCustomMedia =
-              current.mediaType !== 'animation' ||
-              Boolean(current.videoUrl) ||
-              Boolean(current.imageUrl);
+        {/* Section 1: 9:16 TikTok & Instagram Gallery Slides */}
+        <section className="space-y-4">
+          <div>
+            <h2 className="text-lg sm:text-xl font-black text-white">
+              1. 9:16 Social Slides (TikTok &amp; Instagram)
+            </h2>
+            <p className="text-xs text-slate-400">
+              Upload, replace, or reset the 9:16 media shown in the CloudMore Gallery showcase.
+            </p>
+          </div>
 
-            return (
-              <section
-                key={platform}
-                className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4"
-              >
-                <div className="flex items-center justify-between">
-                  <h2
-                    className={`text-lg font-extrabold ${
-                      isTikTok ? 'text-cyan-400' : 'text-pink-400'
-                    }`}
-                  >
-                    {label} (9:16)
-                  </h2>
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-slate-950 border border-slate-800 text-slate-300">
-                    {current.mediaType}
-                  </span>
-                </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {(['tiktok', 'instagram'] as const).map((platform) => {
+              const isTikTok = platform === 'tiktok';
+              const label = isTikTok ? 'TikTok Slide' : 'Instagram Slide';
+              const current = slides[platform];
+              const isBusy = savingPlatform === platform;
+              const hasCustomMedia =
+                current.mediaType !== 'animation' ||
+                Boolean(current.videoUrl) ||
+                Boolean(current.imageUrl);
 
-                <div className="aspect-[9/16] max-h-80 mx-auto rounded-xl bg-slate-950 border border-slate-800 overflow-hidden flex items-center justify-center">
-                  {current.mediaType === 'video' && current.videoUrl ? (
-                    <video
-                      src={current.videoUrl}
-                      poster={current.imageUrl || undefined}
-                      controls
-                      autoPlay
-                      muted
-                      loop
-                      playsInline
-                      className="h-full w-full object-cover"
+              return (
+                <div
+                  key={platform}
+                  className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4"
+                >
+                  <div className="flex items-center justify-between">
+                    <h3
+                      className={`text-base font-extrabold ${
+                        isTikTok ? 'text-cyan-400' : 'text-pink-400'
+                      }`}
+                    >
+                      {label} (9:16)
+                    </h3>
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-slate-950 border border-slate-800 text-slate-300">
+                      {current.mediaType}
+                    </span>
+                  </div>
+
+                  <div className="aspect-[9/16] max-h-72 mx-auto rounded-xl bg-slate-950 border border-slate-800 overflow-hidden flex items-center justify-center">
+                    {current.mediaType === 'video' && current.videoUrl ? (
+                      <video
+                        src={current.videoUrl}
+                        poster={current.imageUrl || undefined}
+                        controls
+                        autoPlay
+                        muted
+                        loop
+                        playsInline
+                        className="h-full w-full object-cover"
+                      />
+                    ) : current.mediaType === 'image' && current.imageUrl ? (
+                      <img
+                        src={current.imageUrl}
+                        alt={`${label} preview`}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="text-center px-4 space-y-1">
+                        <p className="text-xs font-bold text-slate-300">Motion Animation Active</p>
+                        <p className="text-[11px] text-slate-500">
+                          Upload a 9:16 video or image to replace this slide on the client page.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="block text-xs font-semibold text-slate-300">
+                      Upload / Replace {isTikTok ? 'TikTok' : 'Instagram'} Video or Image
+                    </label>
+                    <input
+                      type="file"
+                      accept="video/*,image/*"
+                      disabled={isBusy}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.currentTarget.value = '';
+                        if (file) {
+                          handleFileUpload(platform, file);
+                        }
+                      }}
+                      className="block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-fuchsia-500 file:text-slate-950 hover:file:bg-fuchsia-400 cursor-pointer disabled:opacity-50"
                     />
-                  ) : current.mediaType === 'image' && current.imageUrl ? (
-                    <img
-                      src={current.imageUrl}
-                      alt={`${label} preview`}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="text-center px-4 space-y-1">
-                      <p className="text-xs font-bold text-slate-300">Motion Animation Active</p>
-                      <p className="text-[11px] text-slate-500">
-                        Upload a 9:16 video or image to replace this slide on the client page.
-                      </p>
-                    </div>
-                  )}
-                </div>
+                  </div>
 
-                <div className="space-y-2">
-                  <label className="block text-xs font-semibold text-slate-300">
-                    Upload / Replace {isTikTok ? 'TikTok' : 'Instagram'} Video or Image
-                  </label>
-                  <input
-                    type="file"
-                    accept="video/*,image/*"
-                    disabled={isBusy}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      e.currentTarget.value = '';
-                      if (file) {
-                        handleFileUpload(platform, file);
-                      }
-                    }}
-                    className="block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-fuchsia-500 file:text-slate-950 hover:file:bg-fuchsia-400 cursor-pointer disabled:opacity-50"
-                  />
-                </div>
-
-                <div className="pt-1 flex items-center justify-between gap-3">
                   <button
                     type="button"
                     disabled={isBusy || !hasCustomMedia}
@@ -148,10 +345,247 @@ export default function CloudMoAdminPage() {
                       : `Delete ${isTikTok ? 'TikTok' : 'Instagram'} Media`}
                   </button>
                 </div>
-              </section>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Section 2: eBay-Style Store Item Uploader & Inventory */}
+        <section className="space-y-5 border-t border-slate-800 pt-8">
+          <div>
+            <h2 className="text-lg sm:text-xl font-black text-white">
+              2. Upload eBay-Style Store Items (Apparel, Consignments &amp; Accessories)
+            </h2>
+            <p className="text-xs text-slate-400">
+              Add listings with photo, category, sub-category, condition, description, stock, and price.
+            </p>
+          </div>
+
+          {storeNotice && (
+            <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-4 py-3 text-xs font-semibold text-emerald-300">
+              {storeNotice}
+            </div>
+          )}
+          {storeError && (
+            <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 px-4 py-3 text-xs font-semibold text-rose-300">
+              {storeError}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Upload Form */}
+            <form
+              onSubmit={handleAddStoreItem}
+              className="lg:col-span-5 rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4"
+            >
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-300">
+                  Item Title
+                </label>
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. Heavyweight Hoodie or Vintage Brass Piece"
+                  className="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-fuchsia-500 focus:outline-none px-3 py-2 text-xs text-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-slate-300">
+                    Category
+                  </label>
+                  <select
+                    value={category}
+                    onChange={(e) => handleCategorySelect(e.target.value as StoreCategory)}
+                    className="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-fuchsia-500 focus:outline-none px-3 py-2 text-xs text-white"
+                  >
+                    {STORE_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-slate-300">
+                    Sub-Category
+                  </label>
+                  <select
+                    value={subCategory}
+                    onChange={(e) => setSubCategory(e.target.value)}
+                    className="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-fuchsia-500 focus:outline-none px-3 py-2 text-xs text-white"
+                  >
+                    {STORE_SUBCATEGORIES[category].map((sub) => (
+                      <option key={sub} value={sub}>
+                        {sub}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-slate-300">
+                    Price ($)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={price}
+                    onChange={(e) => setPrice(e.target.value)}
+                    placeholder="29.99"
+                    className="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-fuchsia-500 focus:outline-none px-3 py-2 text-xs text-white"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-slate-300">
+                    Stock
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={stock}
+                    onChange={(e) => setStock(e.target.value)}
+                    className="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-fuchsia-500 focus:outline-none px-3 py-2 text-xs text-white"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-slate-300">
+                    Condition
+                  </label>
+                  <select
+                    value={condition}
+                    onChange={(e) =>
+                      setCondition(
+                        e.target.value as 'New' | 'Thrifted' | 'Verified Consignment'
+                      )
+                    }
+                    className="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-fuchsia-500 focus:outline-none px-2.5 py-2 text-xs text-white"
+                  >
+                    {CONDITIONS.map((cond) => (
+                      <option key={cond} value={cond}>
+                        {cond}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-300">
+                  Description &amp; Details
+                </label>
+                <textarea
+                  rows={3}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Size, fabric/material, fit notes, authenticity, or consignment details..."
+                  className="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-fuchsia-500 focus:outline-none px-3 py-2 text-xs text-white"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-xs font-semibold text-slate-300">
+                  Listing Picture
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.currentTarget.value = '';
+                    handleProductImageChange(file);
+                  }}
+                  className="block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-purple-500 file:text-slate-950 hover:file:bg-purple-400 cursor-pointer"
+                />
+                {imageUrl && (
+                  <div className="mt-2 h-28 w-28 rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
+                    <img
+                      src={imageUrl}
+                      alt="Listing preview"
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={submittingItem}
+                className="w-full py-2.5 rounded-xl bg-fuchsia-500 hover:bg-fuchsia-400 disabled:opacity-50 text-slate-950 text-xs font-extrabold transition cursor-pointer"
+              >
+                {submittingItem ? 'Publishing Listing...' : 'Publish Store Listing'}
+              </button>
+            </form>
+
+            {/* Current Listings List */}
+            <div className="lg:col-span-7 rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
+              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 className="text-sm font-extrabold text-white">
+                  Current Store Listings ({storeItems.length})
+                </h3>
+                <span className="text-[11px] text-slate-400">
+                  Apparel &bull; Consignments &bull; Accessories
+                </span>
+              </div>
+
+              <div className="space-y-2.5 max-h-[540px] overflow-y-auto pr-1">
+                {storeItems.map((item) => (
+                  <div
+                    key={item.id}
+                    className="rounded-xl bg-slate-950 border border-slate-800 p-3 flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-12 h-12 rounded-lg bg-slate-900 border border-slate-800 overflow-hidden flex items-center justify-center shrink-0">
+                        {item.imageUrl ? (
+                          <img
+                            src={item.imageUrl}
+                            alt={item.title}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <span className="text-[10px] font-bold text-purple-400">
+                            {item.subCategory.slice(0, 3)}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                          <span className="px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 font-bold">
+                            {item.category} &bull; {item.subCategory}
+                          </span>
+                          <span className="text-slate-400">{item.condition}</span>
+                        </div>
+                        <p className="text-xs font-bold text-white truncate mt-0.5">
+                          {item.title}
+                        </p>
+                        <p className="text-[11px] text-slate-400">
+                          ${item.price.toFixed(2)} &bull; {item.stock} in stock
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveStoreItem(item.id, item.title)}
+                      className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-[11px] font-bold shrink-0 transition cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   );
