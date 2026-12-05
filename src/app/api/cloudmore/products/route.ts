@@ -12,6 +12,44 @@ async function isAdminRequest() {
   );
 }
 
+function normalizeImageGallery(
+  rawImageUrls: unknown,
+  rawImageUrl: unknown
+): { imageUrl: string; imageUrls: string[] } {
+  const arrayUrls = Array.isArray(rawImageUrls)
+    ? rawImageUrls
+        .filter((u): u is string => typeof u === 'string')
+        .map((u) => u.trim())
+        .filter(Boolean)
+    : [];
+
+  const singleUrl =
+    typeof rawImageUrl === 'string' && rawImageUrl.trim()
+      ? rawImageUrl.trim()
+      : '';
+
+  const merged = Array.from(
+    new Set([
+      ...arrayUrls,
+      ...(singleUrl ? [singleUrl] : []),
+    ])
+  );
+
+  const primary = singleUrl || merged[0] || '';
+  const orderedGallery = primary
+    ? Array.from(new Set([primary, ...merged]))
+    : merged;
+
+  return {
+    imageUrl: primary,
+    imageUrls: orderedGallery,
+  };
+}
+
+function normalizeAspectRatio(rawRatio: unknown): '3:4' | '9:16' {
+  return rawRatio === '9:16' ? '9:16' : '3:4';
+}
+
 export async function GET() {
   try {
     const products = await prisma.cloudMoreProduct.findMany({
@@ -35,9 +73,11 @@ export async function POST(req: NextRequest) {
     const price = Number(body.price);
     const category = String(body.category ?? 'Apparel').trim();
     const subCategory = body.subCategory ? String(body.subCategory).trim() : null;
+    const aspectRatio = normalizeAspectRatio(body.aspectRatio);
     const description = String(body.description ?? '').trim();
-    const imageUrl = body.imageUrl ? String(body.imageUrl).trim() : '';
-    const itemsRemaining = Math.max(0, Number(body.itemsRemaining ?? 0));
+    const { imageUrl, imageUrls } = normalizeImageGallery(body.imageUrls, body.imageUrl);
+    const rawStock = body.itemsRemaining ?? body.stock ?? 0;
+    const itemsRemaining = Math.max(0, Number(rawStock));
     const minOrder = body.minOrder ? String(body.minOrder).trim() : '1 pc';
 
     if (!title || Number.isNaN(price) || price <= 0 || !description) {
@@ -53,8 +93,10 @@ export async function POST(req: NextRequest) {
         price,
         category,
         subCategory,
+        aspectRatio,
         description,
         imageUrl,
+        imageUrls,
         itemsRemaining,
         minOrder,
       },
@@ -84,8 +126,10 @@ export async function PATCH(req: NextRequest) {
       price?: number;
       category?: string;
       subCategory?: string | null;
+      aspectRatio?: string;
       description?: string;
       imageUrl?: string;
+      imageUrls?: string[];
       itemsRemaining?: number;
       minOrder?: string;
     } = {};
@@ -100,14 +144,20 @@ export async function PATCH(req: NextRequest) {
     if (body.subCategory !== undefined) {
       data.subCategory = body.subCategory ? String(body.subCategory).trim() : null;
     }
+    if (body.aspectRatio !== undefined) {
+      data.aspectRatio = normalizeAspectRatio(body.aspectRatio);
+    }
     if (typeof body.description === 'string' && body.description.trim()) {
       data.description = body.description.trim();
     }
-    if (typeof body.imageUrl === 'string') {
-      data.imageUrl = body.imageUrl.trim();
+    if (body.imageUrls !== undefined || typeof body.imageUrl === 'string') {
+      const normalized = normalizeImageGallery(body.imageUrls, body.imageUrl);
+      data.imageUrl = normalized.imageUrl;
+      data.imageUrls = normalized.imageUrls;
     }
-    if (body.itemsRemaining !== undefined && !Number.isNaN(Number(body.itemsRemaining))) {
-      data.itemsRemaining = Math.max(0, Number(body.itemsRemaining));
+    const stockInput = body.itemsRemaining ?? body.stock;
+    if (stockInput !== undefined && !Number.isNaN(Number(stockInput))) {
+      data.itemsRemaining = Math.max(0, Number(stockInput));
     }
     if (typeof body.minOrder === 'string' && body.minOrder.trim()) {
       data.minOrder = body.minOrder.trim();
