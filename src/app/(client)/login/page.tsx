@@ -8,6 +8,8 @@ import { FaGithub, FaXTwitter, FaDiscord, FaLinkedin } from 'react-icons/fa6';
 
 export const dynamic = 'force-dynamic';
 
+const ADMIN_EMAIL = 'the_subsaharan@proton.me';
+
 function EmailSignInForm() {
   const [email, setEmail] = useState('');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -21,9 +23,12 @@ function EmailSignInForm() {
     setIsError(false);
 
     try {
+      const trimmedEmail = email.trim().toLowerCase();
+      const isAdmin = trimmedEmail === ADMIN_EMAIL;
+
       const result = await signIn('email', {
-        email: email.trim(),
-        callbackUrl: '/hub',
+        email: trimmedEmail,
+        callbackUrl: isAdmin ? '/admin' : '/hub',
         redirect: false,
       });
 
@@ -31,7 +36,11 @@ function EmailSignInForm() {
         setIsError(true);
         setStatusMessage('Could not send magic link. Please check your email and SMTP configuration.');
       } else {
-        setStatusMessage('Magic sign-in link sent! Check your inbox and click the link to continue.');
+        setStatusMessage(
+          isAdmin
+            ? 'Admin magic link sent! Check your Proton inbox.'
+            : 'Magic sign-in link sent! Check your inbox and click the link to continue.'
+        );
       }
     } catch {
       setIsError(true);
@@ -57,7 +66,7 @@ function EmailSignInForm() {
           autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder=""
+          placeholder="Enter your email address"
           className="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-cyan-500 transition text-sm"
           required
         />
@@ -145,7 +154,6 @@ export default function ClientLoginPage() {
           <div className="flex-grow border-t border-slate-800" />
         </div>
 
-        {/* Provider Icon Grid — 5 providers in a grid */}
         <div className="grid grid-cols-5 gap-2">
           {providers.map(({ id, label, icon, color }) => (
             <button
