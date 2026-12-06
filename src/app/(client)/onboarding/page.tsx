@@ -13,13 +13,18 @@ export default async function OnboardingPage() {
     redirect('/login');
   }
 
+  // Admin goes straight to admin page — Problem 1 fix
+  if (session.user.role === 'ADMIN') {
+    redirect('/admin');
+  }
+
   if (session.user.profileComplete) {
     redirect('/hub');
   }
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { name: true, profileComplete: true },
+    select: { name: true, profileComplete: true, email: true },
   });
 
   if (user?.profileComplete) {
@@ -27,6 +32,9 @@ export default async function OnboardingPage() {
   }
 
   return (
-    <OnboardingForm userName={session.user.name ?? 'there'} />
+    <OnboardingForm
+      userName={session.user.name ?? 'there'}
+      userEmail={user?.email ?? ''}
+    />
   );
 }

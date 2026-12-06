@@ -187,9 +187,10 @@ export const authOptions: NextAuthOptions = {
           return url;
         }
       } catch {
-        // Fall through to baseUrl
+        // Fall through
       }
-      return `${baseUrl}/admin`;
+      // Default to hub — admin redirect is handled by onboarding page role check
+      return `${baseUrl}/hub`;
     },
   },
 };

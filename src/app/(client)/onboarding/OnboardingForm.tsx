@@ -2,10 +2,18 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { signOut } from 'next-auth/react';
 
-export default function OnboardingForm({ userName }: { userName: string }) {
+export default function OnboardingForm({
+  userName,
+  userEmail,
+}: {
+  userName: string;
+  userEmail: string;
+}) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [form, setForm] = useState({
     phone: '',
     company: '',
@@ -28,6 +36,12 @@ export default function OnboardingForm({ userName }: { userName: string }) {
     setLoading(false);
   };
 
+  // Problem 2 & 3 fix: cancel clears the session completely
+  const handleCancel = async () => {
+    setCancelling(true);
+    await signOut({ callbackUrl: '/login' });
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6">
       <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-8 space-y-6">
@@ -36,6 +50,11 @@ export default function OnboardingForm({ userName }: { userName: string }) {
           <p className="text-sm text-slate-400">
             Hi {userName.split(' ')[0]}, complete your profile to continue.
           </p>
+          {userEmail && (
+            <p className="text-xs text-slate-500">
+              Signing in as <span className="text-slate-300">{userEmail}</span>
+            </p>
+          )}
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -94,12 +113,23 @@ export default function OnboardingForm({ userName }: { userName: string }) {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || cancelling}
             className="w-full py-3.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm rounded-xl transition disabled:opacity-50"
           >
             {loading ? 'Saving...' : 'Complete Registration →'}
           </button>
         </form>
+
+        {/* Problem 3 fix: visible cancel/logout button */}
+        <div className="text-center">
+          <button
+            onClick={handleCancel}
+            disabled={loading || cancelling}
+            className="text-xs text-slate-500 hover:text-red-400 transition disabled:opacity-50"
+          >
+            {cancelling ? 'Signing out...' : '← Cancel and sign out'}
+          </button>
+        </div>
       </div>
     </div>
   );
