@@ -11,7 +11,6 @@ import {
 import {
   AspectRatioOption,
   CloudMoreStoreItem,
-  INITIAL_STORE_ITEMS,
   STORE_SUBCATEGORIES,
   StoreCategory,
 } from './cloudmoreData';
@@ -33,7 +32,8 @@ function getItemImages(item: CloudMoreStoreItem): string[] {
 }
 
 export default function CloudMoreStore() {
-  const [items, setItems] = useState<CloudMoreStoreItem[]>(INITIAL_STORE_ITEMS);
+  const [items, setItems] = useState<CloudMoreStoreItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>('All');
   const [selectedSubCategory, setSelectedSubCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -44,13 +44,13 @@ export default function CloudMoreStore() {
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
     fetch('/api/cloudmore/products', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (!active || !Array.isArray(data?.products) || data.products.length === 0) {
-          return;
-        }
-        const mapped: CloudMoreStoreItem[] = data.products.map(
+        if (!active) return;
+        const rawProducts = Array.isArray(data?.products) ? data.products : [];
+        const mapped: CloudMoreStoreItem[] = rawProducts.map(
           (p: {
             id: string;
             title: string;
@@ -89,7 +89,7 @@ export default function CloudMoreStore() {
               subCategory: sub,
               condition: cat === 'Consignments' ? 'Verified Consignment' : 'New',
               price: Number(p.price) || 0,
-              stock: Number(p.itemsRemaining ?? p.stock ?? 1),
+              stock: Number(p.itemsRemaining ?? p.stock ?? 0),
               description: p.description || '',
               imageUrl: primaryImg,
               imageUrls: gallery,
@@ -97,10 +97,13 @@ export default function CloudMoreStore() {
             };
           }
         );
-        setItems([...mapped, ...INITIAL_STORE_ITEMS]);
+        setItems(mapped);
       })
       .catch(() => {
-        // Fallback to initial items if endpoint is not yet connected
+        if (active) setItems([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
 
     return () => {
@@ -255,9 +258,15 @@ export default function CloudMoreStore() {
       </div>
 
       {/* eBay-Style Listing Grid */}
-      {filteredItems.length === 0 ? (
+      {loading ? (
         <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-8 text-center text-xs text-slate-400">
-          No listings matched your filter. Try another category or clear your search.
+          Loading store listings...
+        </div>
+      ) : filteredItems.length === 0 ? (
+        <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-8 text-center text-xs text-slate-400">
+          {items.length === 0
+            ? 'No store items published yet. Add items from the CloudMore Admin page.'
+            : 'No listings matched your filter. Try another category or clear your search.'}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-start">
@@ -290,7 +299,7 @@ export default function CloudMoreStore() {
                           {item.subCategory}
                         </span>
                         <p className="text-[11px] text-slate-500 mt-1">
-                          {ratio} frame &bull; Photo ready for upload
+                          {ratio} frame
                         </p>
                       </div>
                     )}

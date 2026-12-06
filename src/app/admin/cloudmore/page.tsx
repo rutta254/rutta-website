@@ -8,7 +8,6 @@ import { useCloudMoreAdmin } from '../components/cloudmore/useCloudMoreAdmin';
 import {
   AspectRatioOption,
   CloudMoreStoreItem,
-  INITIAL_STORE_ITEMS,
   STORE_SUBCATEGORIES,
   StoreCategory,
 } from '../../(client)/cloudmore-collections/cloudmoreData';
@@ -46,7 +45,8 @@ export default function CloudMoAdminPage() {
     handleResetAnimation,
   } = useCloudMoreAdmin();
 
-  const [storeItems, setStoreItems] = useState<CloudMoreStoreItem[]>(INITIAL_STORE_ITEMS);
+  const [storeItems, setStoreItems] = useState<CloudMoreStoreItem[]>([]);
+  const [loadingProducts, setLoadingProducts] = useState(true);
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<StoreCategory>('Apparel');
   const [subCategory, setSubCategory] = useState<string>(STORE_SUBCATEGORIES.Apparel[0]);
@@ -60,65 +60,67 @@ export default function CloudMoAdminPage() {
   const [storeError, setStoreError] = useState('');
   const [submittingItem, setSubmittingItem] = useState(false);
 
+  const loadProducts = async () => {
+    setLoadingProducts(true);
+    try {
+      const res = await fetch('/api/cloudmore/products', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const rawProducts = Array.isArray(data?.products) ? data.products : [];
+      const mapped: CloudMoreStoreItem[] = rawProducts.map(
+        (p: {
+          id: string;
+          title: string;
+          category?: StoreCategory;
+          subCategory?: string | null;
+          condition?: 'New' | 'Thrifted' | 'Verified Consignment';
+          aspectRatio?: AspectRatioOption | null;
+          price: number;
+          itemsRemaining?: number;
+          stock?: number;
+          description: string;
+          imageUrl?: string | null;
+          imageUrls?: string[] | null;
+        }) => {
+          const cat: StoreCategory =
+            p.category === 'Consignments' || p.category === 'Accessories'
+              ? p.category
+              : 'Apparel';
+          const subList = STORE_SUBCATEGORIES[cat];
+          const sub =
+            p.subCategory && subList.includes(p.subCategory) ? p.subCategory : subList[0];
+          const ratio: AspectRatioOption = p.aspectRatio === '9:16' ? '9:16' : '3:4';
+          const gallery = Array.isArray(p.imageUrls)
+            ? p.imageUrls.filter(Boolean)
+            : p.imageUrl
+            ? [p.imageUrl]
+            : [];
+
+          return {
+            id: p.id,
+            title: p.title,
+            category: cat,
+            subCategory: sub,
+            condition: p.condition || (cat === 'Consignments' ? 'Verified Consignment' : 'New'),
+            aspectRatio: ratio,
+            price: Number(p.price) || 0,
+            stock: Number(p.itemsRemaining ?? p.stock ?? 0),
+            description: p.description || '',
+            imageUrl: gallery[0] || undefined,
+            imageUrls: gallery,
+          };
+        }
+      );
+      setStoreItems(mapped);
+    } catch {
+      // Keep current list on transient error
+    } finally {
+      setLoadingProducts(false);
+    }
+  };
+
   useEffect(() => {
-    let active = true;
-    fetch('/api/cloudmore/products', { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!active || !Array.isArray(data?.products) || data.products.length === 0) return;
-        const mapped: CloudMoreStoreItem[] = data.products.map(
-          (p: {
-            id: string;
-            title: string;
-            category?: StoreCategory;
-            subCategory?: string | null;
-            condition?: 'New' | 'Thrifted' | 'Verified Consignment';
-            aspectRatio?: AspectRatioOption | null;
-            price: number;
-            itemsRemaining?: number;
-            stock?: number;
-            description: string;
-            imageUrl?: string | null;
-            imageUrls?: string[] | null;
-          }) => {
-            const cat: StoreCategory =
-              p.category === 'Consignments' || p.category === 'Accessories'
-                ? p.category
-                : 'Apparel';
-            const subList = STORE_SUBCATEGORIES[cat];
-            const sub =
-              p.subCategory && subList.includes(p.subCategory) ? p.subCategory : subList[0];
-            const ratio: AspectRatioOption = p.aspectRatio === '9:16' ? '9:16' : '3:4';
-            const gallery = Array.isArray(p.imageUrls)
-              ? p.imageUrls.filter(Boolean)
-              : p.imageUrl
-              ? [p.imageUrl]
-              : [];
-
-            return {
-              id: p.id,
-              title: p.title,
-              category: cat,
-              subCategory: sub,
-              condition: p.condition || (cat === 'Consignments' ? 'Verified Consignment' : 'New'),
-              aspectRatio: ratio,
-              price: Number(p.price) || 0,
-              stock: Number(p.itemsRemaining ?? p.stock ?? 1),
-              description: p.description || '',
-              imageUrl: gallery[0] || undefined,
-              imageUrls: gallery,
-            };
-          }
-        );
-        setStoreItems([...mapped, ...INITIAL_STORE_ITEMS]);
-      })
-      .catch(() => {
-        // Keep local/initial items if API route is not yet wired
-      });
-
-    return () => {
-      active = false;
-    };
+    void loadProducts();
   }, []);
 
   const handleCategorySelect = (nextCat: StoreCategory) => {
@@ -190,38 +192,19 @@ export default function CloudMoAdminPage() {
         imageUrls,
       };
 
-      let createdItem: CloudMoreStoreItem = {
-        id: `cm-local-${Date.now()}`,
-        ...payload,
-      };
+      const res = await fetch('/api/cloudmore/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
 
-      try {
-        const res = await fetch('/api/cloudmore/products', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const saved = data?.product ?? data;
-          if (saved?.id) {
-            const savedGallery = Array.isArray(saved.imageUrls)
-              ? saved.imageUrls.filter(Boolean)
-              : createdItem.imageUrls;
-            createdItem = {
-              ...createdItem,
-              id: String(saved.id),
-              imageUrl: saved.imageUrl || savedGallery?.[0] || createdItem.imageUrl,
-              imageUrls: savedGallery,
-              aspectRatio: saved.aspectRatio === '9:16' ? '9:16' : createdItem.aspectRatio,
-            };
-          }
-        }
-      } catch {
-        // Fallback to local state if backend POST route is not yet created
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setStoreError(data?.error || 'Failed to publish store listing.');
+        return;
       }
 
-      setStoreItems((prev) => [createdItem, ...prev]);
+      await loadProducts();
       setTitle('');
       setPrice('');
       setStock('1');
@@ -232,6 +215,8 @@ export default function CloudMoAdminPage() {
           imageUrls.length === 1 ? 'angle' : 'angles'
         }, ${aspectRatio}) under ${category} > ${subCategory}.`
       );
+    } catch {
+      setStoreError('Network error while publishing store listing.');
     } finally {
       setSubmittingItem(false);
     }
@@ -241,14 +226,19 @@ export default function CloudMoAdminPage() {
     setStoreError('');
     setStoreNotice('');
     try {
-      await fetch(`/api/cloudmore/products?id=${encodeURIComponent(id)}`, {
+      const res = await fetch(`/api/cloudmore/products?id=${encodeURIComponent(id)}`, {
         method: 'DELETE',
       });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setStoreError(data?.error || `Failed to remove "${itemTitle}".`);
+        return;
+      }
+      setStoreItems((prev) => prev.filter((item) => item.id !== id));
+      setStoreNotice(`Removed "${itemTitle}" from store.`);
     } catch {
-      // Ignore if endpoint is not yet connected
+      setStoreError(`Network error while removing "${itemTitle}".`);
     }
-    setStoreItems((prev) => prev.filter((item) => item.id !== id));
-    setStoreNotice(`Removed "${itemTitle}" from store list.`);
   };
 
   const handleDeleteCurrentMedia = async (platform: 'tiktok' | 'instagram') => {
@@ -623,70 +613,80 @@ export default function CloudMoAdminPage() {
               </div>
 
               <div className="space-y-2.5 max-h-[540px] overflow-y-auto pr-1">
-                {storeItems.map((item) => {
-                  const angleCount =
-                    Array.isArray(item.imageUrls) && item.imageUrls.length > 0
-                      ? item.imageUrls.length
-                      : item.imageUrl
-                      ? 1
-                      : 0;
-                  const thumbSrc =
-                    (Array.isArray(item.imageUrls) && item.imageUrls[0]) ||
-                    item.imageUrl;
+                {loadingProducts ? (
+                  <p className="text-xs text-slate-400 py-6 text-center">
+                    Loading store listings...
+                  </p>
+                ) : storeItems.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-6 text-center">
+                    No store items yet. Publish your first item using the form.
+                  </p>
+                ) : (
+                  storeItems.map((item) => {
+                    const angleCount =
+                      Array.isArray(item.imageUrls) && item.imageUrls.length > 0
+                        ? item.imageUrls.length
+                        : item.imageUrl
+                        ? 1
+                        : 0;
+                    const thumbSrc =
+                      (Array.isArray(item.imageUrls) && item.imageUrls[0]) ||
+                      item.imageUrl;
 
-                  return (
-                    <div
-                      key={item.id}
-                      className="rounded-xl bg-slate-950 border border-slate-800 p-3 flex items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-12 h-16 rounded-lg bg-slate-900 border border-slate-800 overflow-hidden flex items-center justify-center shrink-0 p-0.5">
-                          {thumbSrc ? (
-                            <img
-                              src={thumbSrc}
-                              alt={item.title}
-                              className="h-full w-full object-contain"
-                            />
-                          ) : (
-                            <span className="text-[10px] font-bold text-purple-400">
-                              {item.subCategory.slice(0, 3)}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                            <span className="px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 font-bold">
-                              {item.category} &bull; {item.subCategory}
-                            </span>
-                            <span className="text-slate-400">
-                              {item.condition} &bull; {item.aspectRatio || '3:4'}
-                            </span>
-                            {angleCount > 0 && (
-                              <span className="text-cyan-300 font-semibold">
-                                &bull; {angleCount} {angleCount === 1 ? 'photo' : 'photos'}
+                    return (
+                      <div
+                        key={item.id}
+                        className="rounded-xl bg-slate-950 border border-slate-800 p-3 flex items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-12 h-16 rounded-lg bg-slate-900 border border-slate-800 overflow-hidden flex items-center justify-center shrink-0 p-0.5">
+                            {thumbSrc ? (
+                              <img
+                                src={thumbSrc}
+                                alt={item.title}
+                                className="h-full w-full object-contain"
+                              />
+                            ) : (
+                              <span className="text-[10px] font-bold text-purple-400">
+                                {item.subCategory.slice(0, 3)}
                               </span>
                             )}
                           </div>
-                          <p className="text-xs font-bold text-white truncate mt-0.5">
-                            {item.title}
-                          </p>
-                          <p className="text-[11px] text-slate-400">
-                            ${item.price.toFixed(2)} &bull; {item.stock} in stock
-                          </p>
-                        </div>
-                      </div>
 
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveStoreItem(item.id, item.title)}
-                        className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-[11px] font-bold shrink-0 transition cursor-pointer"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  );
-                })}
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                              <span className="px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 font-bold">
+                                {item.category} &bull; {item.subCategory}
+                              </span>
+                              <span className="text-slate-400">
+                                {item.condition} &bull; {item.aspectRatio || '3:4'}
+                              </span>
+                              {angleCount > 0 && (
+                                <span className="text-cyan-300 font-semibold">
+                                  &bull; {angleCount} {angleCount === 1 ? 'photo' : 'photos'}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs font-bold text-white truncate mt-0.5">
+                              {item.title}
+                            </p>
+                            <p className="text-[11px] text-slate-400">
+                              ${item.price.toFixed(2)} &bull; {item.stock} in stock
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveStoreItem(item.id, item.title)}
+                          className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-[11px] font-bold shrink-0 transition cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </div>
           </div>
