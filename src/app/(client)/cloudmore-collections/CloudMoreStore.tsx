@@ -9,7 +9,6 @@ import {
   FaXmark,
 } from 'react-icons/fa6';
 import {
-  AspectRatioOption,
   CloudMoreStoreItem,
   STORE_SUBCATEGORIES,
   StoreCategory,
@@ -18,10 +17,6 @@ import {
 type CategoryFilter = 'All' | StoreCategory;
 
 const CATEGORIES: CategoryFilter[] = ['All', 'Apparel', 'Consignments', 'Accessories'];
-
-function getAspectClass(ratio?: AspectRatioOption): string {
-  return ratio === '9:16' ? 'aspect-[9/16]' : 'aspect-[3/4]';
-}
 
 function getItemImages(item: CloudMoreStoreItem): string[] {
   const combined = [
@@ -51,19 +46,22 @@ export default function CloudMoreStore() {
         if (!active) return;
         const rawProducts = Array.isArray(data?.products) ? data.products : [];
         const mapped: CloudMoreStoreItem[] = rawProducts.map(
-          (p: {
-            id: string;
-            title: string;
-            category: StoreCategory;
-            subCategory?: string | null;
-            price: number;
-            itemsRemaining?: number;
-            stock?: number;
-            description: string;
-            imageUrl?: string | null;
-            imageUrls?: string[] | null;
-            aspectRatio?: AspectRatioOption | null;
-          }) => {
+          (
+            p: {
+              id: string;
+              title: string;
+              category: StoreCategory;
+              subCategory?: string | null;
+              price: number;
+              itemsRemaining?: number;
+              stock?: number;
+              description: string;
+              imageUrl?: string | null;
+              imageUrls?: string[] | null;
+              sortOrder?: number | null;
+            },
+            index: number
+          ) => {
             const cat: StoreCategory =
               p.category === 'Consignments' || p.category === 'Accessories'
                 ? p.category
@@ -73,7 +71,6 @@ export default function CloudMoreStore() {
               p.subCategory && subList.includes(p.subCategory)
                 ? p.subCategory
                 : subList[0];
-            const ratio: AspectRatioOption = p.aspectRatio === '9:16' ? '9:16' : '3:4';
             const rawGallery = Array.isArray(p.imageUrls)
               ? p.imageUrls.filter(Boolean)
               : [];
@@ -93,10 +90,12 @@ export default function CloudMoreStore() {
               description: p.description || '',
               imageUrl: primaryImg,
               imageUrls: gallery,
-              aspectRatio: ratio,
+              sortOrder: typeof p.sortOrder === 'number' ? p.sortOrder : index,
             };
           }
         );
+
+        mapped.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
         setItems(mapped);
       })
       .catch(() => {
@@ -271,7 +270,6 @@ export default function CloudMoreStore() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 items-start">
           {filteredItems.map((item) => {
-            const ratio: AspectRatioOption = item.aspectRatio === '9:16' ? '9:16' : '3:4';
             const itemImages = getItemImages(item);
             const coverSrc = itemImages[0];
 
@@ -283,9 +281,7 @@ export default function CloudMoreStore() {
                 <div>
                   <div
                     onClick={() => openItemDetails(item)}
-                    className={`relative w-full ${getAspectClass(
-                      ratio
-                    )} bg-slate-950 border-b border-slate-800/80 overflow-hidden flex items-center justify-center p-2 cursor-pointer`}
+                    className="relative w-full aspect-[3/4] bg-slate-950 border-b border-slate-800/80 overflow-hidden flex items-center justify-center p-2 cursor-pointer"
                   >
                     {coverSrc ? (
                       <img
@@ -298,9 +294,6 @@ export default function CloudMoreStore() {
                         <span className="text-xs font-bold uppercase tracking-wider text-purple-400">
                           {item.subCategory}
                         </span>
-                        <p className="text-[11px] text-slate-500 mt-1">
-                          {ratio} frame
-                        </p>
                       </div>
                     )}
 
@@ -317,7 +310,7 @@ export default function CloudMoreStore() {
                         {item.category} &bull; {item.subCategory}
                       </span>
                       <span className="text-slate-400 font-medium">
-                        {item.condition} &bull; {ratio}
+                        {item.condition}
                       </span>
                     </div>
 
@@ -368,9 +361,7 @@ export default function CloudMoreStore() {
             <div
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
-              className={`relative w-full max-h-[55vh] ${getAspectClass(
-                activeItem.aspectRatio
-              )} mx-auto bg-slate-950 border-b border-slate-800 flex items-center justify-center overflow-hidden p-2 select-none`}
+              className="relative w-full max-h-[55vh] aspect-[3/4] mx-auto bg-slate-950 border-b border-slate-800 flex items-center justify-center overflow-hidden p-2 select-none"
             >
               {modalImages.length > 0 ? (
                 <img

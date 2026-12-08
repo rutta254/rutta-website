@@ -6,7 +6,6 @@ export const TIKTOK_URL = `https://www.tiktok.com/@${TIKTOK_HANDLE}`;
 
 export type GalleryCategory = 'Apparel' | 'Consignments';
 export type SocialPlatform = 'Instagram' | 'TikTok';
-export type AspectRatioOption = '3:4' | '9:16';
 
 export type GalleryItem = {
   id: string;
@@ -88,7 +87,7 @@ export type CloudMoreStoreItem = {
   description: string;
   imageUrl?: string;
   imageUrls?: string[];
-  aspectRatio?: AspectRatioOption;
+  sortOrder?: number;
 };
 
 export const INITIAL_STORE_ITEMS: CloudMoreStoreItem[] = [];

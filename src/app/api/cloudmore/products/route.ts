@@ -46,14 +46,10 @@ function normalizeImageGallery(
   };
 }
 
-function normalizeAspectRatio(rawRatio: unknown): '3:4' | '9:16' {
-  return rawRatio === '9:16' ? '9:16' : '3:4';
-}
-
 export async function GET() {
   try {
     const products = await prisma.cloudMoreProduct.findMany({
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
     });
     return NextResponse.json({ products });
   } catch (error) {
@@ -73,7 +69,10 @@ export async function POST(req: NextRequest) {
     const price = Number(body.price);
     const category = String(body.category ?? 'Apparel').trim();
     const subCategory = body.subCategory ? String(body.subCategory).trim() : null;
-    const aspectRatio = normalizeAspectRatio(body.aspectRatio);
+    const sortOrder =
+      body.sortOrder !== undefined && !Number.isNaN(Number(body.sortOrder))
+        ? Math.max(0, Math.floor(Number(body.sortOrder)))
+        : 0;
     const description = String(body.description ?? '').trim();
     const { imageUrl, imageUrls } = normalizeImageGallery(body.imageUrls, body.imageUrl);
     const rawStock = body.itemsRemaining ?? body.stock ?? 0;
@@ -93,7 +92,7 @@ export async function POST(req: NextRequest) {
         price,
         category,
         subCategory,
-        aspectRatio,
+        sortOrder,
         description,
         imageUrl,
         imageUrls,
@@ -126,7 +125,7 @@ export async function PATCH(req: NextRequest) {
       price?: number;
       category?: string;
       subCategory?: string | null;
-      aspectRatio?: string;
+      sortOrder?: number;
       description?: string;
       imageUrl?: string;
       imageUrls?: string[];
@@ -144,8 +143,8 @@ export async function PATCH(req: NextRequest) {
     if (body.subCategory !== undefined) {
       data.subCategory = body.subCategory ? String(body.subCategory).trim() : null;
     }
-    if (body.aspectRatio !== undefined) {
-      data.aspectRatio = normalizeAspectRatio(body.aspectRatio);
+    if (body.sortOrder !== undefined && !Number.isNaN(Number(body.sortOrder))) {
+      data.sortOrder = Math.max(0, Math.floor(Number(body.sortOrder)));
     }
     if (typeof body.description === 'string' && body.description.trim()) {
       data.description = body.description.trim();

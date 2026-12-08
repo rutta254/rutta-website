@@ -76,7 +76,7 @@ model CloudMoreProduct {
   price          Int
   category       String           // "Apparel" | "Consignments" | "Accessories"
   subCategory    String?          // e.g. "T-shirts", "Caps", "Ski masks", "Collectibles", "Designers", "Antiques", "Electronics", "Bags", "Jewelry", "Spectacles"
-  aspectRatio    String           @default("3:4") // "3:4" | "9:16"
+  sortOrder      Int              @default(0)
   description    String           @db.Text
   imageUrl       String?          @db.Text
   imageUrls      String[]         @default([])
