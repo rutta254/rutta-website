@@ -7,6 +7,8 @@ import TwitterProvider from "next-auth/providers/twitter";
 import LinkedInProvider from "next-auth/providers/linkedin";
 import DiscordProvider from "next-auth/providers/discord";
 import EmailProvider from "next-auth/providers/email";
+import CredentialsProvider from "next-auth/providers/credentials";
+import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 
 const ADMIN_EMAIL = "the_subsaharan@proton.me";
@@ -26,6 +28,32 @@ export const authOptions: NextAuthOptions = {
         },
       },
       from: process.env.EMAIL_FROM || "onboarding@resend.dev",
+    }),
+    CredentialsProvider({
+      name: "Email and password",
+      credentials: {
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" },
+      },
+      async authorize(credentials) {
+        const email = credentials?.email?.trim().toLowerCase();
+        const password = credentials?.password;
+        if (!email || !password) return null;
+
+        // Admin signs in by magic link only
+        if (email === ADMIN_EMAIL) return null;
+
+        const user = await prisma.user.findFirst({
+          where: { email: { equals: email, mode: "insensitive" } },
+        });
+        if (!user?.passwordHash) return null;
+        if (user.role === "ADMIN" || user.username === "RG000") return null;
+
+        const ok = await bcrypt.compare(password, user.passwordHash);
+        return ok
+          ? { id: user.id, email: user.email, name: user.name }
+          : null;
+      },
     }),
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID!,
@@ -81,7 +109,12 @@ export const authOptions: NextAuthOptions = {
         return false;
       }
 
-      if (existingUser && account && account.provider !== "email") {
+      if (
+        existingUser &&
+        account &&
+        account.provider !== "email" &&
+        account.provider !== "credentials"
+      ) {
         const alreadyLinked = existingUser.accounts.some(
           (a) => a.provider === account.provider
         );

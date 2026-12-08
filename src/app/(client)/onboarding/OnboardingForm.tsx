@@ -14,33 +14,65 @@ export default function OnboardingForm({
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({
     phone: '',
     company: '',
     country: '',
     userType: 'CLIENT',
+    password: '',
+    confirmPassword: '',
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
-    const res = await fetch('/api/user/complete-profile', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(form),
-    });
-    if (res.ok) {
-      router.push('/hub');
-      router.refresh();
+    setError(null);
+
+    if (form.password && form.password.length < 8) {
+      setError('Password must be at least 8 characters.');
+      return;
     }
-    setLoading(false);
+    if (form.password !== form.confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await fetch('/api/user/complete-profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: form.phone,
+          company: form.company,
+          country: form.country,
+          userType: form.userType,
+          password: form.password,
+        }),
+      });
+      if (res.ok) {
+        router.push('/hub');
+        router.refresh();
+      } else {
+        setError('Could not save your details. Please try again.');
+      }
+    } catch {
+      setError('Something went wrong. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  // Problem 2 & 3 fix: cancel clears the session completely
+  // Cancel clears the session completely
   const handleCancel = async () => {
     setCancelling(true);
     await signOut({ callbackUrl: '/login' });
   };
+
+  const inputClass =
+    'w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-cyan-500 text-sm';
+  const labelClass =
+    'block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2';
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6">
@@ -59,57 +91,74 @@ export default function OnboardingForm({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
-              Phone Number
-            </label>
+            <label className={labelClass}>Phone Number</label>
             <input
               type="tel"
               placeholder="+254 700 000 000"
               value={form.phone}
               onChange={e => setForm({ ...form, phone: e.target.value })}
-              className="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-cyan-500 text-sm"
+              className={inputClass}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
-              Company / Organization
-            </label>
+            <label className={labelClass}>Company / Organization</label>
             <input
               type="text"
               placeholder="Your company or leave blank"
               value={form.company}
               onChange={e => setForm({ ...form, company: e.target.value })}
-              className="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-cyan-500 text-sm"
+              className={inputClass}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
-              Country
-            </label>
+            <label className={labelClass}>Country</label>
             <input
               type="text"
               placeholder="Kenya"
               value={form.country}
               onChange={e => setForm({ ...form, country: e.target.value })}
-              className="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-cyan-500 text-sm"
+              className={inputClass}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
-              I am joining as
-            </label>
+            <label className={labelClass}>I am joining as</label>
             <select
               value={form.userType}
               onChange={e => setForm({ ...form, userType: e.target.value })}
-              className="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-cyan-500 text-sm"
+              className={inputClass}
             >
               <option value="CLIENT">Client — I need engineering or design services</option>
               <option value="STUDENT">Student — I am here to learn</option>
             </select>
           </div>
+
+          <div>
+            <label className={labelClass}>Create a Password (optional)</label>
+            <input
+              type="password"
+              placeholder="At least 8 characters"
+              autoComplete="new-password"
+              value={form.password}
+              onChange={e => setForm({ ...form, password: e.target.value })}
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label className={labelClass}>Confirm Password</label>
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={form.confirmPassword}
+              onChange={e => setForm({ ...form, confirmPassword: e.target.value })}
+              className={inputClass}
+            />
+          </div>
+
+          {error && <p className="text-xs text-center text-rose-400">{error}</p>}
 
           <button
             type="submit"
@@ -120,7 +169,6 @@ export default function OnboardingForm({
           </button>
         </form>
 
-        {/* Problem 3 fix: visible cancel/logout button */}
         <div className="text-center">
           <button
             onClick={handleCancel}

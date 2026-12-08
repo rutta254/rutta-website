@@ -10,6 +10,9 @@ export const dynamic = 'force-dynamic';
 
 const ADMIN_EMAIL = 'the_subsaharan@proton.me';
 
+const inputClass =
+  'w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-cyan-500 transition text-sm';
+
 function EmailSignInForm() {
   const [email, setEmail] = useState('');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -39,7 +42,7 @@ function EmailSignInForm() {
         setStatusMessage(
           isAdmin
             ? 'Admin magic link sent! Check your Proton inbox.'
-            : 'Magic sign-in link sent! Check your inbox and click the link to continue.'
+            : 'Magic sign-in link sent! Check your inbox (and spam folder) and click the link to continue.'
         );
       }
     } catch {
@@ -57,7 +60,7 @@ function EmailSignInForm() {
           htmlFor="magic-link-email"
           className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2"
         >
-          Email Address (Magic Link)
+          New here? Get a sign-in link by email
         </label>
         <input
           id="magic-link-email"
@@ -67,7 +70,7 @@ function EmailSignInForm() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="Enter your email address"
-          className="w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-cyan-500 transition text-sm"
+          className={inputClass}
           required
         />
       </div>
@@ -85,6 +88,71 @@ function EmailSignInForm() {
           {statusMessage}
         </p>
       )}
+    </form>
+  );
+}
+
+function PasswordSignInForm() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    try {
+      const res = await signIn('credentials', {
+        email: email.trim().toLowerCase(),
+        password,
+        redirect: false,
+      });
+
+      if (res?.error) {
+        setError('Incorrect email or password.');
+        setLoading(false);
+      } else {
+        window.location.href = '/hub';
+      }
+    } catch {
+      setError('Something went wrong. Please try again.');
+      setLoading(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-3">
+      <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+        Already registered? Sign in with password
+      </label>
+      <input
+        type="email"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        placeholder="Email address"
+        autoComplete="email"
+        required
+        className={inputClass}
+      />
+      <input
+        type="password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        placeholder="Password"
+        autoComplete="current-password"
+        required
+        className={inputClass}
+      />
+      <button
+        type="submit"
+        disabled={loading}
+        className="w-full py-3.5 bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm rounded-xl transition disabled:opacity-60"
+      >
+        {loading ? 'Signing in...' : 'Sign in with password'}
+      </button>
+      {error && <p className="text-xs text-center text-rose-400">{error}</p>}
     </form>
   );
 }
@@ -140,8 +208,16 @@ export default function ClientLoginPage() {
         <div className="text-center space-y-2">
           <h1 className="text-2xl font-black tracking-wider text-cyan-400">RUTTA GROUP</h1>
           <p className="text-xs text-slate-400">
-            Sign in or register with a magic email link, or continue with your connected provider.
+            Sign in with your email and password, a magic email link, or a connected provider.
           </p>
+        </div>
+
+        <PasswordSignInForm />
+
+        <div className="flex items-center">
+          <div className="flex-grow border-t border-slate-800" />
+          <span className="px-3 text-xs text-slate-500 uppercase tracking-widest">or</span>
+          <div className="flex-grow border-t border-slate-800" />
         </div>
 
         <EmailSignInForm />
