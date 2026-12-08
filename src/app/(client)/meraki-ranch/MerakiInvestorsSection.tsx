@@ -5,7 +5,7 @@ import { FaCircleCheck, FaHandshake } from 'react-icons/fa6';
 import { INVESTOR_PHASES, PLEDGE_AMOUNTS } from './merakiRanchData';
 
 export default function MerakiInvestorsSection() {
-  const [selectedAmount, setSelectedAmount] = useState(PLEDGE_AMOUNTS[1]);
+  const [selectedAmount, setSelectedAmount] = useState(PLEDGE_AMOUNTS[1] ?? '$5,000');
   const [name, setName] = useState('');
   const [contact, setContact] = useState('');
   const [note, setNote] = useState('');
@@ -38,12 +38,12 @@ export default function MerakiInvestorsSection() {
         </p>
       </div>
 
-      {/* Step-by-Step Rollout */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      {/* Step-by-Step Rollout Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {INVESTOR_PHASES.map((phase) => (
           <div
             key={phase.step}
-            className="rounded-2xl bg-slate-950/85 border border-slate-800 p-4 space-y-1.5"
+            className="rounded-2xl bg-slate-950/90 border border-slate-800 p-4 space-y-1.5"
           >
             <div className="text-[11px] font-black text-emerald-400">{phase.step}</div>
             <div className="text-xs font-extrabold text-white">{phase.title}</div>
