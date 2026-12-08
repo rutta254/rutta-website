@@ -30,9 +30,9 @@ export default function MerakiOfferingsSection() {
       id="offerings"
       className="rounded-3xl bg-slate-900/85 border border-slate-800 p-7 sm:p-10 space-y-6 shadow-xl"
     >
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-800 pb-4">
-        <div>
-          <span className="text-xs font-extrabold uppercase tracking-widest text-lime-400 inline-flex items-center gap-2">
+      <div className="border-b border-slate-800 pb-5 space-y-4">
+        <div className="max-w-3xl mx-auto text-center">
+          <span className="text-xs font-extrabold uppercase tracking-widest text-lime-400 inline-flex items-center justify-center gap-2">
             <FaLayerGroup /> Section 02 • What We Deal With
           </span>
           <h2 className="text-2xl sm:text-3xl font-black text-white mt-1">
@@ -44,7 +44,7 @@ export default function MerakiOfferingsSection() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap justify-center gap-2">
           {GROUPS.map((group) => {
             const active = selectedGroup === group;
             return (

@@ -22,8 +22,8 @@ export default function MerakiInvestorsSection() {
       id="investors"
       className="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-cyan-950/30 border border-emerald-500/30 p-7 sm:p-10 space-y-8 shadow-2xl"
     >
-      <div className="max-w-3xl space-y-3">
-        <span className="text-xs font-extrabold uppercase tracking-widest text-cyan-400 inline-flex items-center gap-2">
+      <div className="max-w-3xl mx-auto text-center space-y-3">
+        <span className="text-xs font-extrabold uppercase tracking-widest text-cyan-400 inline-flex items-center justify-center gap-2">
           <FaHandshake /> Section 03 • Calling for Investors
         </span>
         <h2 className="text-2xl sm:text-4xl font-black text-white">

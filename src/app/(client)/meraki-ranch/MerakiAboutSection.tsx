@@ -1,6 +1,6 @@
 'use client';
 
-import { FaLeaf, FaMapLocationDot } from 'react-icons/fa6';
+import { FaLeaf } from 'react-icons/fa6';
 import { MERAKI_ABOUT_DATA } from './merakiRanchData';
 
 export default function MerakiAboutSection() {
@@ -22,26 +22,26 @@ export default function MerakiAboutSection() {
         <div className="absolute inset-0 bg-gradient-to-br from-slate-950/85 via-slate-950/75 to-emerald-950/70" />
       </div>
 
-      {/* Foreground text */}
-      <div className="relative z-10 max-w-4xl space-y-5">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-extrabold uppercase tracking-wider inline-flex items-center gap-1.5">
+      {/* Foreground content */}
+      <div className="relative z-10 space-y-6">
+        {/* Top badge aligned to the right */}
+        <div className="flex justify-end">
+          <span className="px-3.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-extrabold uppercase tracking-wider inline-flex items-center gap-1.5">
             <FaLeaf /> {MERAKI_ABOUT_DATA.badge}
-          </span>
-          <span className="px-3 py-1 rounded-full bg-slate-950/80 border border-slate-700 text-slate-300 text-[11px] font-bold inline-flex items-center gap-1.5">
-            <FaMapLocationDot className="text-emerald-400" /> Kagera Province, Northern Tanzania
           </span>
         </div>
 
-        <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight">
-          {MERAKI_ABOUT_DATA.title}
-        </h1>
+        {/* Centered Title & Subtitle */}
+        <div className="max-w-4xl mx-auto text-center space-y-2">
+          <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight">
+            {MERAKI_ABOUT_DATA.title}
+          </h1>
+          <p className="text-sm sm:text-base font-bold text-emerald-300">
+            {MERAKI_ABOUT_DATA.tagline}
+          </p>
+        </div>
 
-        <p className="text-sm sm:text-base font-bold text-emerald-300">
-          {MERAKI_ABOUT_DATA.tagline}
-        </p>
-
-        <div className="space-y-4 pt-1">
+        <div className="max-w-4xl mx-auto space-y-4 pt-1">
           {MERAKI_ABOUT_DATA.storyParagraphs.map((paragraph) => (
             <p
               key={paragraph.slice(0, 28)}
@@ -52,7 +52,7 @@ export default function MerakiAboutSection() {
           ))}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 text-xs">
+        <div className="max-w-4xl mx-auto grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 text-xs">
           <div className="rounded-2xl bg-slate-950/75 border border-slate-800/90 p-3.5">
             <div className="text-emerald-400 font-extrabold">What We Have Now</div>
             <div className="text-slate-200 mt-1">
