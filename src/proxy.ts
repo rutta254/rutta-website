@@ -49,7 +49,13 @@ export default withAuth(
         const { pathname } = req.nextUrl;
 
         // Public routes — no login required
-        const publicRoutes = ['/', '/login', '/haya-structures'];
+        const publicRoutes = [
+          '/',
+          '/login',
+          '/haya-structures',
+          '/forgot-password',
+          '/reset-password',
+        ];
         if (publicRoutes.includes(pathname)) return true;
 
         // API auth routes are always public

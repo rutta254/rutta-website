@@ -75,6 +75,14 @@ function PasswordSignInForm() {
         {loading ? 'Signing in...' : 'Sign in with password'}
       </button>
       {error && <p className="text-xs text-center text-rose-400">{error}</p>}
+      <div className="text-center">
+        <Link
+          href="/forgot-password"
+          className="text-xs text-slate-500 hover:text-cyan-400 transition"
+        >
+          Forgot password?
+        </Link>
+      </div>
     </form>
   );
 }
