@@ -30,20 +30,13 @@ export default function RuttaGroupGateway() {
           </p>
         </div>
 
-        {/* Action Buttons: Client Login, Register, or View as Guest */}
+        {/* Action Button: Client Login / Register */}
         <div className="flex flex-col sm:flex-row justify-center items-center gap-4 pt-4">
           <Link
             href="/login"
             className="w-full sm:w-auto px-8 py-4 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-base transition shadow-lg shadow-cyan-500/20 text-center"
           >
             👤 Client Login / Register
-          </Link>
-          
-          <Link
-            href="/hub"
-            className="w-full sm:w-auto px-8 py-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 font-semibold text-base transition text-center"
-          >
-            👀 View as Guest
           </Link>
         </div>
       </main>
