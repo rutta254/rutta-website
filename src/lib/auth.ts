@@ -15,7 +15,11 @@ const ADMIN_EMAIL = "the_subsaharan@proton.me";
 
 export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma) as Adapter,
-  session: { strategy: "jwt" },
+    session: {
+    strategy: "jwt",
+    maxAge: 8 * 60 * 60, // signed out after 8 hours without activity
+    updateAge: 15 * 60, // renewed while the person stays active
+  },
   providers: [
     EmailProvider({
       server: process.env.EMAIL_SERVER || {

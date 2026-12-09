@@ -9,8 +9,9 @@ import AdminHeaderBar from './components/AdminHeaderBar';
 import AdminSessionSlides from './components/AdminSessionSlides';
 import ClientSessionBanner from './components/ClientSessionBanner';
 import AdminFooterBar from './components/AdminFooterBar';
+import MonitoringPanel from './components/MonitoringPanel';
 
-type SessionToggleMode = 'admin' | 'client';
+type SessionToggleMode = 'admin' | 'client' | 'monitoring';
 
 const ADMIN_USERNAME = 'the Sub-Saharan';
 const ADMIN_USER_ID = 'RG000';
@@ -108,6 +109,18 @@ export default function AdminLandingPage() {
 
             <button
               type="button"
+              onClick={() => setSessionMode('monitoring')}
+              className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer ${
+                sessionMode === 'monitoring'
+                  ? 'bg-amber-400 text-slate-950 border-amber-300'
+                  : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
+              }`}
+            >
+              Monitoring
+            </button>
+
+            <button
+              type="button"
               onClick={() => setSessionMode('client')}
               className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer ${
                 sessionMode === 'client'
@@ -119,11 +132,9 @@ export default function AdminLandingPage() {
             </button>
           </div>
 
-          {sessionMode === 'client' ? (
-            <ClientSessionBanner href="/hub" />
-          ) : (
-            <AdminSessionSlides />
-          )}
+          {sessionMode === 'client' && <ClientSessionBanner href="/hub" />}
+          {sessionMode === 'admin' && <AdminSessionSlides />}
+          {sessionMode === 'monitoring' && <MonitoringPanel />}
         </section>
 
         <AdminFooterBar formattedTimer={formattedTimer} />

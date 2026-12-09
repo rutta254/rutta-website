@@ -60,6 +60,7 @@ export default withAuth(
 
         // API auth routes are always public
         if (pathname.startsWith('/api/auth')) return true;
+                if (pathname === '/api/track') return true;
 
         // All other routes require login
         return !!token;

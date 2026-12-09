@@ -22,6 +22,7 @@ model User {
   company         String?
   country         String?
   profileComplete Boolean   @default(false)
+  lastSeenAt      DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
   accounts        Account[]
@@ -101,4 +102,14 @@ model CloudMoreOrder {
   status       String           @default("PENDING")
   createdAt    DateTime         @default(now())
   product      CloudMoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+model PageView {
+  id        String   @id @default(cuid())
+  path      String
+  visitorId String
+  userId    String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([visitorId, createdAt])
 }
