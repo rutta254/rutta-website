@@ -10,8 +10,9 @@ import AdminSessionSlides from './components/AdminSessionSlides';
 import ClientSessionBanner from './components/ClientSessionBanner';
 import AdminFooterBar from './components/AdminFooterBar';
 import MonitoringPanel from './components/MonitoringPanel';
+import MembersPanel from './components/MembersPanel';
 
-type SessionToggleMode = 'admin' | 'client' | 'monitoring';
+type SessionToggleMode = 'admin' | 'client' | 'monitoring' | 'members';
 
 const ADMIN_USERNAME = 'the Sub-Saharan';
 const ADMIN_USER_ID = 'RG000';
@@ -74,6 +75,13 @@ export default function AdminLandingPage() {
 
   const formattedTimer = formatTimer(elapsedSeconds);
 
+  const tabClass = (active: boolean, activeColors: string) =>
+    `px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer ${
+      active
+        ? activeColors
+        : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
+    }`;
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between px-4 py-4 sm:px-8 sm:py-5">
       <div className="max-w-6xl mx-auto w-full flex-1 flex flex-col justify-between gap-4">
@@ -98,11 +106,10 @@ export default function AdminLandingPage() {
             <button
               type="button"
               onClick={() => setSessionMode('admin')}
-              className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer ${
-                sessionMode === 'admin'
-                  ? 'bg-cyan-500 text-slate-950 border-cyan-400'
-                  : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
-              }`}
+              className={tabClass(
+                sessionMode === 'admin',
+                'bg-cyan-500 text-slate-950 border-cyan-400'
+              )}
             >
               Admin Session
             </button>
@@ -110,23 +117,32 @@ export default function AdminLandingPage() {
             <button
               type="button"
               onClick={() => setSessionMode('monitoring')}
-              className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer ${
-                sessionMode === 'monitoring'
-                  ? 'bg-amber-400 text-slate-950 border-amber-300'
-                  : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
-              }`}
+              className={tabClass(
+                sessionMode === 'monitoring',
+                'bg-amber-400 text-slate-950 border-amber-300'
+              )}
             >
               Monitoring
             </button>
 
             <button
               type="button"
+              onClick={() => setSessionMode('members')}
+              className={tabClass(
+                sessionMode === 'members',
+                'bg-violet-400 text-slate-950 border-violet-300'
+              )}
+            >
+              Members
+            </button>
+
+            <button
+              type="button"
               onClick={() => setSessionMode('client')}
-              className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer ${
-                sessionMode === 'client'
-                  ? 'bg-emerald-400 text-slate-950 border-emerald-300'
-                  : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
-              }`}
+              className={tabClass(
+                sessionMode === 'client',
+                'bg-emerald-400 text-slate-950 border-emerald-300'
+              )}
             >
               View as Client
             </button>
@@ -135,6 +151,7 @@ export default function AdminLandingPage() {
           {sessionMode === 'client' && <ClientSessionBanner href="/hub" />}
           {sessionMode === 'admin' && <AdminSessionSlides />}
           {sessionMode === 'monitoring' && <MonitoringPanel />}
+          {sessionMode === 'members' && <MembersPanel />}
         </section>
 
         <AdminFooterBar formattedTimer={formattedTimer} />
