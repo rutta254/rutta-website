@@ -10,12 +10,13 @@ import EmailProvider from "next-auth/providers/email";
 import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
+import { notifyNewMember } from "@/lib/notify";
 
 const ADMIN_EMAIL = "the_subsaharan@proton.me";
 
 export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma) as Adapter,
-    session: {
+  session: {
     strategy: "jwt",
     maxAge: 8 * 60 * 60, // signed out after 8 hours without activity
     updateAge: 15 * 60, // renewed while the person stays active
@@ -228,6 +229,13 @@ export const authOptions: NextAuthOptions = {
       }
       // Default to hub — admin redirect is handled by onboarding page role check
       return `${baseUrl}/hub`;
+    },
+  },
+
+  events: {
+    // Runs once, when a brand-new account is created
+    async createUser({ user }) {
+      await notifyNewMember({ email: user.email, name: user.name });
     },
   },
 };
