@@ -200,3 +200,51 @@ model MovieBookmark {
 
   @@unique([userId, movieId])
 }
+
+model MerakiItem {
+  id          String          @id @default(cuid())
+  slug        String          @unique
+  section     String          // "category" | "utility"
+  title       String
+  tagline     String
+  story       String          @db.Text
+  imageUrl    String?         @db.Text
+  galleryUrls String[]        @default([])
+  unitLabel   String          @default("unit")
+  priceKes    Int             @default(0)
+  inStock     Boolean         @default(true)
+  sortOrder   Int             @default(0)
+  updatedAt   DateTime        @updatedAt
+  orders      MerakiOrder[]
+  messages    MerakiMessage[]
+}
+
+model MerakiOrder {
+  id           String     @id @default(cuid())
+  orderCode    String     @unique
+  itemId       String
+  quantity     Int        @default(1)
+  totalKes     Int
+  buyerName    String
+  buyerContact String
+  notes        String?
+  status       String     @default("PENDING")
+  createdAt    DateTime   @default(now())
+  item         MerakiItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([itemId, createdAt])
+}
+
+model MerakiMessage {
+  id          String      @id @default(cuid())
+  itemId      String?
+  senderName  String
+  senderEmail String?
+  channel     String      @default("chat") // "chat" | "email"
+  body        String      @db.Text
+  fromAdmin   Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+  item        MerakiItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
+
+  @@index([itemId, createdAt])
+}

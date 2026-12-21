@@ -80,8 +80,8 @@ export const ADMIN_SLIDES: AdminSlideItem[] = [
   {
     id: 'meraki-ranch',
     title: 'Meraki Ranch',
-    subtitle: 'Ranch management, livestock & land operations',
-    href: '/meraki-ranch',
+    subtitle: 'Category imagery, utility toggles, orders & client messages',
+    href: '/admin/meraki-ranch',
     accentCard: 'border-emerald-500/30 hover:border-emerald-400',
     accentBadge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
     accentText: 'text-emerald-400',
