@@ -128,33 +128,31 @@ export default function HayaFeedsStore() {
   };
 
   return (
-    <section id="feeds" className="scroll-mt-20 space-y-5 pt-2 pb-24">
-      <div className="border-b border-slate-900 pb-4 flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          <span className="text-xs font-bold uppercase tracking-widest text-emerald-400 flex items-center gap-2">
-            <FaSeedling /> Feed Catalogue
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-white mt-1">
-            Haya Feeds
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1">
-            Choose your feeds by animal, add bags to your order and send a request.
-          </p>
-        </div>
+    <section id="feeds" className="scroll-mt-20 space-y-8 pb-24">
+      <div className="text-center space-y-4 max-w-3xl mx-auto">
+        <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-white/15 bg-black/20 text-xs font-bold uppercase tracking-widest text-amber-300">
+          <FaSeedling /> Feed Catalogue
+        </span>
+        <h2 className="text-3xl sm:text-5xl font-black tracking-tight text-white">
+          Shop our feeds
+        </h2>
+        <p className="text-sm sm:text-base text-white/75 leading-relaxed">
+          Choose your feeds by animal, add bags to your order and send a request.
+        </p>
 
-        <div className="relative w-full md:w-72">
-          <FaMagnifyingGlass className="text-xs text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+        <div className="relative w-full max-w-md mx-auto">
+          <FaMagnifyingGlass className="text-xs text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search layers, dairy meal..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-900 border border-slate-800 focus:border-emerald-500 focus:outline-none text-xs text-white placeholder:text-slate-500"
+            className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-black/30 border border-white/15 focus:border-emerald-400 focus:outline-none text-sm text-white placeholder:text-white/40"
           />
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-center gap-2">
         {FILTERS.map((f) => (
           <button
             key={f}
@@ -163,7 +161,7 @@ export default function HayaFeedsStore() {
             className={`px-4 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
               filter === f
                 ? 'bg-emerald-500 text-slate-950 border-emerald-400'
-                : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
+                : 'bg-black/25 text-white/80 border-white/15 hover:border-white/30'
             }`}
           >
             {f}
@@ -172,11 +170,11 @@ export default function HayaFeedsStore() {
       </div>
 
       {loading ? (
-        <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-8 text-center text-xs text-slate-400">
+        <div className="rounded-2xl bg-black/25 border border-white/10 p-8 text-center text-sm text-white/70">
           Loading feeds...
         </div>
       ) : filtered.length === 0 ? (
-        <div className="rounded-2xl bg-slate-900/70 border border-slate-800 p-8 text-center text-xs text-slate-400">
+        <div className="rounded-2xl bg-black/25 border border-white/10 p-8 text-center text-sm text-white/70">
           {items.length === 0
             ? 'No feeds have been published yet. Please check back soon.'
             : 'No feeds matched your filter. Try another animal or clear your search.'}
@@ -188,9 +186,9 @@ export default function HayaFeedsStore() {
             return (
               <article
                 key={item.id}
-                className="rounded-2xl bg-slate-900/85 border border-slate-800 hover:border-emerald-500/40 overflow-hidden flex flex-col transition shadow-lg"
+                className="rounded-2xl bg-slate-950/70 border border-white/10 hover:border-emerald-400/50 overflow-hidden flex flex-col transition shadow-lg"
               >
-                <div className="relative w-full aspect-[4/3] bg-slate-950 border-b border-slate-800/80 flex items-center justify-center overflow-hidden">
+                <div className="relative w-full aspect-[4/3] bg-slate-950 border-b border-white/10 flex items-center justify-center overflow-hidden">
                   {item.imageUrl ? (
                     <img
                       src={item.imageUrl}
@@ -226,7 +224,7 @@ export default function HayaFeedsStore() {
                   </p>
                 </div>
 
-                <div className="px-4 pb-4 pt-3 border-t border-slate-800/70 flex items-center justify-between gap-3">
+                <div className="px-4 pb-4 pt-3 border-t border-white/10 flex items-center justify-between gap-3">
                   <div>
                     <div className="text-lg font-black text-white">
                       {formatKes(item.pricePerBag)}

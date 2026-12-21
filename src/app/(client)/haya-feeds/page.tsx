@@ -7,7 +7,9 @@ import {
   AboutSection,
   InvestmentSection,
   ProductionSection,
+  SLIDE_COLORS,
   SdgSection,
+  Slide,
   WhatWeDoSection,
 } from './HayaFeedsSections';
 
@@ -22,7 +24,10 @@ export default async function HayaFeedsPage() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-50 flex flex-col justify-between overflow-x-hidden">
+    <div
+      className="min-h-screen text-slate-50 overflow-x-hidden"
+      style={{ backgroundColor: SLIDE_COLORS[0] }}
+    >
       <HayaFeedsHeader />
 
       {isAdmin && (
@@ -41,33 +46,36 @@ export default async function HayaFeedsPage() {
         </div>
       )}
 
-      <main className="max-w-6xl mx-auto w-full px-6 py-8 space-y-14">
-        <section className="text-center space-y-4">
-          <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-white leading-[1.08]">
-            Quality{' '}
-            <span className="bg-gradient-to-r from-emerald-400 via-lime-300 to-amber-300 bg-clip-text text-transparent">
-              Animal Feeds
-            </span>
-          </h1>
-          <p className="text-slate-300 text-sm sm:text-base max-w-2xl mx-auto leading-relaxed">
-            Nutrition for dairy, beef, poultry, pigs, goats, sheep and fish,
-            from the Haya Group.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-            <a
-              href="#feeds"
-              className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold transition"
-            >
-              Shop feeds
-            </a>
-            <a
-              href="#invest"
-              className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 text-sm font-semibold transition"
-            >
-              Invest with us
-            </a>
+      <main>
+        {/* Slide 1: welcome */}
+        <Slide from={SLIDE_COLORS[0]} to={SLIDE_COLORS[1]}>
+          <div className="text-center space-y-6 max-w-3xl mx-auto">
+            <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-white leading-[1.08]">
+              Quality{' '}
+              <span className="bg-gradient-to-r from-emerald-400 via-lime-300 to-amber-300 bg-clip-text text-transparent">
+                Animal Feeds
+              </span>
+            </h1>
+            <p className="text-white/80 text-base sm:text-lg leading-relaxed">
+              Nutrition for dairy, beef, poultry, pigs, goats, sheep and fish,
+              from the Haya Group.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <a
+                href="#feeds"
+                className="px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold transition"
+              >
+                Shop feeds
+              </a>
+              <a
+                href="#invest"
+                className="px-6 py-3 rounded-xl bg-white/5 hover:bg-white/10 text-white border border-white/15 text-sm font-semibold transition"
+              >
+                Invest with us
+              </a>
+            </div>
           </div>
-        </section>
+        </Slide>
 
         <AboutSection />
         <WhatWeDoSection />
@@ -75,10 +83,16 @@ export default async function HayaFeedsPage() {
         <SdgSection />
         <InvestmentSection />
 
-        <HayaFeedsStore />
+        {/* Last slide: the shop, ending in amber */}
+        <Slide from={SLIDE_COLORS[6]} to={SLIDE_COLORS[7]}>
+          <HayaFeedsStore />
+        </Slide>
       </main>
 
-      <footer className="border-t border-slate-900 py-4 px-6 text-center text-xs text-slate-500">
+      <footer
+        className="border-t border-white/10 py-4 px-6 text-center text-xs text-white/50"
+        style={{ backgroundColor: SLIDE_COLORS[7] }}
+      >
         &copy; {new Date().getFullYear()} Haya Feeds &bull; Part of RUTTA.COM.
       </footer>
     </div>
