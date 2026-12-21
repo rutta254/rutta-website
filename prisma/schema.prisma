@@ -9,25 +9,28 @@ datasource db {
 }
 
 model User {
-  id              String    @id @default(cuid())
-  clientNumber    Int?      @default(autoincrement())
+  id              String          @id @default(cuid())
+  clientNumber    Int?            @default(autoincrement())
   name            String?
   username        String?
-  email           String?   @unique
+  email           String?         @unique
   emailVerified   DateTime?
   passwordHash    String?
   image           String?
-  role            String    @default("CLIENT")
+  role            String          @default("CLIENT")
   phone           String?
   company         String?
   country         String?
-  profileComplete Boolean   @default(false)
+  profileComplete Boolean         @default(false)
   lastSeenAt      DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
   accounts        Account[]
   sessions        Session[]
+  watchProgress   WatchProgress[]
+  movieBookmarks  MovieBookmark[]
 }
+
 model Account {
   id                String  @id @default(cuid())
   userId            String
@@ -103,6 +106,7 @@ model CloudMoreOrder {
   createdAt    DateTime         @default(now())
   product      CloudMoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
 }
+
 model PageView {
   id        String   @id @default(cuid())
   path      String
@@ -112,4 +116,87 @@ model PageView {
 
   @@index([createdAt])
   @@index([visitorId, createdAt])
+}
+
+model FeedProduct {
+  id          String          @id @default(cuid())
+  name        String
+  animalType  String          // "Dairy" | "Beef" | "Poultry" | "Pigs" | "Goats & Sheep" | "Fish"
+  description String          @db.Text
+  pricePerBag Int             // in KES
+  bagSizeKg   Int             @default(70)
+  proteinPct  Float?
+  imageUrl    String?         @db.Text
+  inStock     Boolean         @default(true)
+  sortOrder   Int             @default(0)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  orderItems  FeedOrderItem[]
+}
+
+model FeedOrder {
+  id           String          @id @default(cuid())
+  orderCode    String          @unique
+  userId       String?
+  buyerName    String
+  buyerContact String
+  deliveryArea String?
+  notes        String?
+  status       String          @default("PENDING") // PENDING | CONFIRMED | DELIVERED | CANCELLED
+  totalPrice   Int
+  createdAt    DateTime        @default(now())
+  items        FeedOrderItem[]
+}
+
+model FeedOrderItem {
+  id          String       @id @default(cuid())
+  orderId     String
+  productId   String?
+  productName String
+  unitPrice   Int
+  quantity    Int
+  order       FeedOrder    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product     FeedProduct? @relation(fields: [productId], references: [id], onDelete: SetNull)
+}
+
+model CloudMoMovie {
+  id          String          @id @default(cuid())
+  slug        String          @unique
+  title       String
+  year        Int
+  genre       String
+  duration    String
+  description String          @db.Text
+  posterUrl   String
+  streamUrl   String?
+  teraboxUrl  String
+  tags        String[]        @default([])
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  progress    WatchProgress[]
+  bookmarks   MovieBookmark[]
+}
+
+model WatchProgress {
+  id          String       @id @default(cuid())
+  userId      String
+  movieId     String
+  currentTime Float        @default(0)
+  duration    Float        @default(0)
+  updatedAt   DateTime     @updatedAt
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie       CloudMoMovie @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, movieId])
+}
+
+model MovieBookmark {
+  id        String       @id @default(cuid())
+  userId    String
+  movieId   String
+  createdAt DateTime     @default(now())
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie     CloudMoMovie @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, movieId])
 }

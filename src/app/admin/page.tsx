@@ -11,8 +11,9 @@ import ClientSessionBanner from './components/ClientSessionBanner';
 import AdminFooterBar from './components/AdminFooterBar';
 import MonitoringPanel from './components/MonitoringPanel';
 import MembersPanel from './components/MembersPanel';
+import FeedsAdminPanel from './components/FeedsAdminPanel';
 
-type SessionToggleMode = 'admin' | 'client' | 'monitoring' | 'members';
+type SessionToggleMode = 'admin' | 'client' | 'monitoring' | 'members' | 'feeds';
 
 const ADMIN_USERNAME = 'the Sub-Saharan';
 const ADMIN_USER_ID = 'RG000';
@@ -138,6 +139,17 @@ export default function AdminLandingPage() {
 
             <button
               type="button"
+              onClick={() => setSessionMode('feeds')}
+              className={tabClass(
+                sessionMode === 'feeds',
+                'bg-lime-400 text-slate-950 border-lime-300'
+              )}
+            >
+              Feeds
+            </button>
+
+            <button
+              type="button"
               onClick={() => setSessionMode('client')}
               className={tabClass(
                 sessionMode === 'client',
@@ -152,6 +164,7 @@ export default function AdminLandingPage() {
           {sessionMode === 'admin' && <AdminSessionSlides />}
           {sessionMode === 'monitoring' && <MonitoringPanel />}
           {sessionMode === 'members' && <MembersPanel />}
+          {sessionMode === 'feeds' && <FeedsAdminPanel />}
         </section>
 
         <AdminFooterBar formattedTimer={formattedTimer} />
