@@ -71,7 +71,7 @@ export const ADMIN_SLIDES: AdminSlideItem[] = [
     id: 'haya-feeds',
     title: 'Haya Feeds',
     subtitle: 'Feed formulations, nutrition & agricultural supply operations',
-    href: '/haya-feeds',
+    href: '/admin/feeds',
     accentCard: 'border-teal-500/30 hover:border-teal-400',
     accentBadge: 'bg-teal-500/15 text-teal-300 border-teal-500/30',
     accentText: 'text-teal-400',

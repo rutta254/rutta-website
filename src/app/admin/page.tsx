@@ -3,17 +3,17 @@
 export const dynamic = 'force-dynamic';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useSession } from 'next-auth/react';
-import { MAX_INLINE_IMAGE_BYTES } from './types';
+import { MAX_INLINE_IMAGE_BYTES, type AdminSectionId } from './types';
 import AdminHeaderBar from './components/AdminHeaderBar';
 import AdminSessionSlides from './components/AdminSessionSlides';
 import ClientSessionBanner from './components/ClientSessionBanner';
 import AdminFooterBar from './components/AdminFooterBar';
 import MonitoringPanel from './components/MonitoringPanel';
 import MembersPanel from './components/MembersPanel';
-import FeedsAdminPanel from './components/FeedsAdminPanel';
 
-type SessionToggleMode = 'admin' | 'client' | 'monitoring' | 'members' | 'feeds';
+type SessionToggleMode = 'admin' | 'client' | 'monitoring' | 'members';
 
 const ADMIN_USERNAME = 'the Sub-Saharan';
 const ADMIN_USER_ID = 'RG000';
@@ -32,6 +32,7 @@ export default function AdminLandingPage() {
 
   const [avatarUrl, setAvatarUrl] = useState('');
   const [sessionMode, setSessionMode] = useState<SessionToggleMode>('admin');
+  const [selectedSection, setSelectedSection] = useState<AdminSectionId | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   useEffect(() => {
@@ -117,7 +118,10 @@ export default function AdminLandingPage() {
 
             <button
               type="button"
-              onClick={() => setSessionMode('monitoring')}
+              onClick={() => {
+                setSessionMode('monitoring');
+                setSelectedSection(null);
+              }}
               className={tabClass(
                 sessionMode === 'monitoring',
                 'bg-amber-400 text-slate-950 border-amber-300'
@@ -128,7 +132,10 @@ export default function AdminLandingPage() {
 
             <button
               type="button"
-              onClick={() => setSessionMode('members')}
+              onClick={() => {
+                setSessionMode('members');
+                setSelectedSection(null);
+              }}
               className={tabClass(
                 sessionMode === 'members',
                 'bg-violet-400 text-slate-950 border-violet-300'
@@ -139,18 +146,10 @@ export default function AdminLandingPage() {
 
             <button
               type="button"
-              onClick={() => setSessionMode('feeds')}
-              className={tabClass(
-                sessionMode === 'feeds',
-                'bg-lime-400 text-slate-950 border-lime-300'
-              )}
-            >
-              Feeds
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSessionMode('client')}
+              onClick={() => {
+                setSessionMode('client');
+                setSelectedSection(null);
+              }}
               className={tabClass(
                 sessionMode === 'client',
                 'bg-emerald-400 text-slate-950 border-emerald-300'
@@ -161,10 +160,79 @@ export default function AdminLandingPage() {
           </div>
 
           {sessionMode === 'client' && <ClientSessionBanner href="/hub" />}
-          {sessionMode === 'admin' && <AdminSessionSlides />}
+
+          {sessionMode === 'admin' && (
+            <div className="space-y-4">
+              <AdminSessionSlides
+                selectedSection={selectedSection}
+                onSelectSection={setSelectedSection}
+              />
+
+              {selectedSection === 'mr-universe' && (
+                <div className="rounded-2xl bg-slate-950 border border-amber-500/30 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-amber-400">
+                      Mr. Universe Backend
+                    </span>
+                    <h2 className="text-lg font-black text-white">
+                      CloudMore Streaming &amp; Client Requests
+                    </h2>
+                    <p className="text-xs text-slate-400">
+                      Manage TeraBox movie/series links, copy Telegram deep links, and review client
+                      requests in the dedicated admin console.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <Link
+                      href="/admin/mr-universe"
+                      className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition"
+                    >
+                      Open Admin Console &rarr;
+                    </Link>
+                    <Link
+                      href="/mr-universe"
+                      className="px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-amber-400 text-amber-300 text-xs font-bold transition"
+                    >
+                      Client View
+                    </Link>
+                  </div>
+                </div>
+              )}
+
+              {selectedSection === 'cloudmore' && (
+                <div className="rounded-2xl bg-slate-950 border border-fuchsia-500/30 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-fuchsia-400">
+                      CloudMore Storefront Backend
+                    </span>
+                    <h2 className="text-lg font-black text-white">
+                      9:16 Slides, Listings &amp; Orders
+                    </h2>
+                    <p className="text-xs text-slate-400">
+                      Open the dedicated CloudMore admin manager or preview the public collections page.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <Link
+                      href="/admin/cloudmore"
+                      className="px-4 py-2.5 rounded-xl bg-fuchsia-400 hover:bg-fuchsia-300 text-slate-950 text-xs font-extrabold transition"
+                    >
+                      Open CloudMore Admin &rarr;
+                    </Link>
+                    <Link
+                      href="/cloudmore-collections"
+                      className="px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-fuchsia-400 text-fuchsia-300 text-xs font-bold transition"
+                    >
+                      Client View
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {sessionMode === 'monitoring' && <MonitoringPanel />}
           {sessionMode === 'members' && <MembersPanel />}
-          {sessionMode === 'feeds' && <FeedsAdminPanel />}
         </section>
 
         <AdminFooterBar formattedTimer={formattedTimer} />
