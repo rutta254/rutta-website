@@ -100,8 +100,8 @@ export const ADMIN_SLIDES: AdminSlideItem[] = [
   {
     id: 'mr-universe',
     title: 'Mr.Universe',
-    subtitle: 'Apparel, accessories, lifestyle & signature collection',
-    href: '/mr-universe',
+    subtitle: 'CloudMore streaming, TeraBox links & client requests',
+    href: '/admin/mr-universe',
     accentCard: 'border-amber-500/30 hover:border-amber-400',
     accentBadge: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
     accentText: 'text-amber-400',

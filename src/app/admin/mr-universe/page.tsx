@@ -53,7 +53,7 @@ export default function MrUniverseAdminPage() {
       const raw = localStorage.getItem('cloudmore_client_requests_v1');
       if (raw) setRequests(JSON.parse(raw));
     } catch {
-      // ignore
+      // ignore storage errors
     }
   };
 
@@ -112,7 +112,6 @@ export default function MrUniverseAdminPage() {
   return (
     <main className="min-h-screen bg-slate-950 text-slate-100 p-4 sm:p-8">
       <div className="max-w-6xl mx-auto space-y-6">
-        {/* Header */}
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
           <div>
             <Link href="/admin" className="text-xs text-slate-400 hover:text-amber-400 transition">
@@ -133,7 +132,6 @@ export default function MrUniverseAdminPage() {
           </Link>
         </header>
 
-        {/* Mr. Universe Admin Element Slides */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <button
             type="button"
@@ -184,7 +182,6 @@ export default function MrUniverseAdminPage() {
           </div>
         )}
 
-        {/* Active Slide: CloudMore Manager */}
         {activeSlide === 'cloudmore' && (
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
             <form
@@ -260,7 +257,9 @@ export default function MrUniverseAdminPage() {
                 Published Catalog ({movies.length})
               </h2>
               {movies.length === 0 ? (
-                <p className="text-xs text-slate-400">No movies added yet. Use the form on the left to publish your first TeraBox link.</p>
+                <p className="text-xs text-slate-400">
+                  No movies added yet. Use the form on the left to publish your first TeraBox link.
+                </p>
               ) : (
                 <div className="space-y-2.5">
                   {movies.map((m) => (
@@ -299,7 +298,6 @@ export default function MrUniverseAdminPage() {
           </div>
         )}
 
-        {/* Active Slide: Client Requests */}
         {activeSlide === 'requests' && (
           <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
             <h2 className="text-sm font-extrabold uppercase tracking-wider text-sky-400">
@@ -322,7 +320,6 @@ export default function MrUniverseAdminPage() {
           </div>
         )}
 
-        {/* Active Slide: Overview */}
         {activeSlide === 'overview' && (
           <div className="rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-2">
             <h2 className="text-base font-extrabold text-emerald-400">Mr. Universe Cloud Overview</h2>
