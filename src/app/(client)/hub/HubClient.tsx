@@ -26,7 +26,7 @@ function SessionTimer() {
       localStorage.setItem(key, start);
     }
     const updateTimer = () => {
-      const elapsed = Math.floor((Date.now() - parseInt(start!)) / 1000);
+      const elapsed = Math.floor((Date.now() - parseInt(start!, 10)) / 1000);
       setSeconds(elapsed);
     };
     updateTimer();
@@ -43,7 +43,8 @@ function SessionTimer() {
     <div className="flex items-center gap-2">
       <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
       <span className="text-xs font-mono font-semibold text-emerald-400 tracking-widest">
-        Session {h > 0 ? `${pad(h)}:` : ''}{pad(m)}:{pad(s)}
+        Session {h > 0 ? `${pad(h)}:` : ''}
+        {pad(m)}:{pad(s)}
       </span>
     </div>
   );
@@ -85,7 +86,7 @@ function HayaGroupCard() {
               <div className="text-sm font-bold text-white group-hover:text-blue-400 transition">
                 Haya Structures
               </div>
-              <div className="text-[10px] text-slate-400">Civil & Structural Engineering</div>
+              <div className="text-[10px] text-slate-400">Civil &amp; Structural Engineering</div>
             </div>
             <span className="text-blue-400 text-xs">→</span>
           </Link>
@@ -98,7 +99,7 @@ function HayaGroupCard() {
               <div className="text-sm font-bold text-white group-hover:text-green-400 transition">
                 Haya Feeds
               </div>
-              <div className="text-[10px] text-slate-400">Agriculture & Animal Feeds</div>
+              <div className="text-[10px] text-slate-400">Agriculture &amp; Animal Feeds</div>
             </div>
             <span className="text-green-400 text-xs">→</span>
           </Link>
@@ -111,7 +112,7 @@ function HayaGroupCard() {
               <div className="text-sm font-bold text-white group-hover:text-amber-400 transition">
                 Meraki Ranch
               </div>
-              <div className="text-[10px] text-slate-400">Ranch & Lifestyle</div>
+              <div className="text-[10px] text-slate-400">Ranch &amp; Lifestyle</div>
             </div>
             <span className="text-amber-400 text-xs">→</span>
           </Link>
@@ -123,15 +124,16 @@ function HayaGroupCard() {
 
 export default function HubClient({ userProfile }: { userProfile: UserProfile }) {
   const [marketData, setMarketData] = useState({
-    eurusd: { price: "Loading...", change: "+0.15%", status: "Live Feed" },
-    xauusd: { price: "Loading...", change: "+0.42%", status: "Live Feed" },
-    eurgbp: { price: "Loading...", change: "-0.08%", status: "Live Feed" },
-    usdjpy: { price: "Loading...", change: "+0.21%", status: "Live Feed" },
+    eurusd: { price: 'Loading...', change: '+0.15%', status: 'Live Feed' },
+    xauusd: { price: 'Loading...', change: '+0.42%', status: 'Live Feed' },
+    eurgbp: { price: 'Loading...', change: '-0.08%', status: 'Live Feed' },
+    usdjpy: { price: 'Loading...', change: '+0.21%', status: 'Live Feed' },
   });
 
   useEffect(() => {
-    const apiKey = process.env.NEXT_PUBLIC_TWELVE_DATA_API_KEY || "4754ca7b4700482aaa89d0385aa68f60";
-    const symbols = "EUR/USD,XAU/USD,EUR/GBP,USD/JPY";
+    const apiKey =
+      process.env.NEXT_PUBLIC_TWELVE_DATA_API_KEY || '4754ca7b4700482aaa89d0385aa68f60';
+    const symbols = 'EUR/USD,XAU/USD,EUR/GBP,USD/JPY';
 
     const fetchMarketData = async () => {
       try {
@@ -140,15 +142,39 @@ export default function HubClient({ userProfile }: { userProfile: UserProfile })
         );
         const data = await response.json();
         if (data && !data.code) {
-          setMarketData({
-            eurusd: { price: data["EUR/USD"] ? parseFloat(data["EUR/USD"].price).toFixed(4) : marketData.eurusd.price, change: "+0.15%", status: "Live Feed" },
-            xauusd: { price: data["XAU/USD"] ? parseFloat(data["XAU/USD"].price).toFixed(2) : marketData.xauusd.price, change: "+0.42%", status: "Live Feed" },
-            eurgbp: { price: data["EUR/GBP"] ? parseFloat(data["EUR/GBP"].price).toFixed(4) : marketData.eurgbp.price, change: "-0.08%", status: "Live Feed" },
-            usdjpy: { price: data["USD/JPY"] ? parseFloat(data["USD/JPY"].price).toFixed(2) : marketData.usdjpy.price, change: "+0.21%", status: "Live Feed" },
-          });
+          setMarketData((prev) => ({
+            eurusd: {
+              price: data['EUR/USD']?.price
+                ? parseFloat(data['EUR/USD'].price).toFixed(4)
+                : prev.eurusd.price,
+              change: '+0.15%',
+              status: 'Live Feed',
+            },
+            xauusd: {
+              price: data['XAU/USD']?.price
+                ? parseFloat(data['XAU/USD'].price).toFixed(2)
+                : prev.xauusd.price,
+              change: '+0.42%',
+              status: 'Live Feed',
+            },
+            eurgbp: {
+              price: data['EUR/GBP']?.price
+                ? parseFloat(data['EUR/GBP'].price).toFixed(4)
+                : prev.eurgbp.price,
+              change: '-0.08%',
+              status: 'Live Feed',
+            },
+            usdjpy: {
+              price: data['USD/JPY']?.price
+                ? parseFloat(data['USD/JPY'].price).toFixed(2)
+                : prev.usdjpy.price,
+              change: '+0.21%',
+              status: 'Live Feed',
+            },
+          }));
         }
       } catch (error) {
-        console.error("Market data error:", error);
+        console.error('Market data error:', error);
       }
     };
 
@@ -164,16 +190,18 @@ export default function HubClient({ userProfile }: { userProfile: UserProfile })
   const displayUsername = userProfile?.username
     ? `@${userProfile.username}`
     : userProfile?.name
-    ? `@${userProfile.name.toLowerCase().replace(/\s+/g, '_')}`
-    : null;
+      ? `@${userProfile.name.toLowerCase().replace(/\s+/g, '_')}`
+      : null;
 
   return (
     <main className="min-h-screen bg-slate-950 text-slate-50 flex flex-col items-center justify-between p-6 sm:p-12 overflow-x-hidden">
-
       {/* Top Navbar */}
       <nav className="w-full max-w-6xl flex items-center justify-between py-2 border-b border-slate-900 mb-4">
         <div className="flex items-center space-x-2">
-          <Link href="/" className="text-xs font-semibold text-slate-400 hover:text-white mr-4">
+          <Link
+            href="/"
+            className="text-xs font-semibold text-slate-400 hover:text-white mr-4"
+          >
             &larr; Back to Gateway
           </Link>
           <span className="text-2xl sm:text-3xl font-black tracking-tight bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-400 bg-clip-text text-transparent drop-shadow-sm">
@@ -219,17 +247,16 @@ export default function HubClient({ userProfile }: { userProfile: UserProfile })
       {/* Hero */}
       <div className="w-full max-w-6xl text-center space-y-4 my-4">
         <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-white">
-          Engineering, Apparel & Visual Art
+          Engineering, Apparel &amp; Visual Art
         </h1>
         <p className="max-w-2xl mx-auto text-slate-400 text-sm sm:text-base leading-relaxed">
-          Welcome to the central portal, showcasing specialized work across civil & structural engineering,
-          cloud development, modern fashion, and visual art galleries.
+          Welcome to the central portal, showcasing specialized work across civil &amp; structural
+          engineering, cloud development, modern fashion, and visual art galleries.
         </p>
       </div>
 
       {/* Business Cards */}
       <div className="w-full max-w-6xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 my-6">
-
         {/* Haya Group — expandable */}
         <HayaGroupCard />
 
@@ -237,61 +264,94 @@ export default function HubClient({ userProfile }: { userProfile: UserProfile })
         <Link href="/cloudmore-collections" className="group flex flex-col">
           <div className="h-full bg-slate-900/80 border border-slate-800 rounded-2xl p-6 shadow-xl transition-all duration-300 group-hover:border-purple-500/50 group-hover:bg-slate-900 flex flex-col justify-between">
             <div>
-              <div className="w-10 h-10 rounded-xl bg-purple-600/10 border border-purple-500/20 flex items-center justify-center text-purple-400 font-bold mb-4">CM</div>
-              <h2 className="text-xl font-bold text-white group-hover:text-purple-400 transition-colors">CloudMore Collections</h2>
-              <p className="text-slate-400 text-xs sm:text-sm mt-2 leading-relaxed">Apparel, curated clothing drops, accessories, and fashion consignments.</p>
+              <div className="w-10 h-10 rounded-xl bg-purple-600/10 border border-purple-500/20 flex items-center justify-center text-purple-400 font-bold mb-4">
+                CM
+              </div>
+              <h2 className="text-xl font-bold text-white group-hover:text-purple-400 transition-colors">
+                CloudMore Collections
+              </h2>
+              <p className="text-slate-400 text-xs sm:text-sm mt-2 leading-relaxed">
+                Apparel, curated clothing drops, accessories, and fashion consignments.
+              </p>
             </div>
-            <div className="mt-6 flex items-center text-purple-400 text-xs font-semibold">Explore Collections &rarr;</div>
+            <div className="mt-6 flex items-center text-purple-400 text-xs font-semibold">
+              Explore Collections &rarr;
+            </div>
           </div>
         </Link>
 
         {/* Mr.Universe */}
-        <div className="h-full bg-slate-900/80 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col justify-between">
-          <div>
-            <div className="w-10 h-10 rounded-xl bg-amber-600/10 border border-amber-500/20 flex items-center justify-center text-amber-400 font-bold mb-4">Mr.U</div>
-            <h2 className="text-xl font-bold text-white">Mr.Universe</h2>
-            <p className="text-slate-400 text-xs sm:text-sm mt-2 leading-relaxed">Cloud Infrastructure Pipelines, Automated CI/CD Workflows, and Deployments.</p>
+        <Link href="/mr-universe" className="group flex flex-col">
+          <div className="h-full bg-slate-900/80 border border-slate-800 rounded-2xl p-6 shadow-xl transition-all duration-300 group-hover:border-amber-500/50 group-hover:bg-slate-900 flex flex-col justify-between">
+            <div>
+              <div className="w-10 h-10 rounded-xl bg-amber-600/10 border border-amber-500/20 flex items-center justify-center text-amber-400 font-bold mb-4">
+                Mr.U
+              </div>
+              <h2 className="text-xl font-bold text-white group-hover:text-amber-400 transition-colors">
+                Mr.Universe
+              </h2>
+              <p className="text-slate-400 text-xs sm:text-sm mt-2 leading-relaxed">
+                CloudMore streaming, cloud engineering pipelines, and FX alert workflows.
+              </p>
+            </div>
+            <div className="mt-6 flex items-center text-amber-400 text-xs font-semibold">
+              Open Mr.Universe &rarr;
+            </div>
           </div>
-          <div className="mt-6 text-xs text-amber-400 font-semibold uppercase tracking-wider">Active Environment</div>
-        </div>
+        </Link>
 
         {/* Art4U */}
         <div className="h-full bg-slate-900/80 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col justify-between">
           <div>
-            <div className="w-10 h-10 rounded-xl bg-emerald-600/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 font-bold mb-4">@4u</div>
+            <div className="w-10 h-10 rounded-xl bg-emerald-600/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 font-bold mb-4">
+              @4u
+            </div>
             <h2 className="text-xl font-bold text-white">Art4U</h2>
-            <p className="text-slate-400 text-xs sm:text-sm mt-2 leading-relaxed">Creative Design Portfolios, Modern Digital Galleries, and Storytelling.</p>
+            <p className="text-slate-400 text-xs sm:text-sm mt-2 leading-relaxed">
+              Creative Design Portfolios, Modern Digital Galleries, and Storytelling.
+            </p>
           </div>
-          <div className="mt-6 text-xs text-emerald-400 font-semibold uppercase tracking-wider">Creative Portfolio</div>
+          <div className="mt-6 text-xs text-emerald-400 font-semibold uppercase tracking-wider">
+            Creative Portfolio
+          </div>
         </div>
       </div>
 
       {/* Forex Watchlist */}
       <div className="w-full max-w-6xl flex flex-col sm:flex-row items-start sm:items-center justify-between mt-8 mb-4 px-2 border-b border-slate-900 pb-3 gap-2">
         <div className="flex items-center space-x-2">
-          <div className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse"></div>
-          <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white">Forex Watchlist</h2>
+          <div className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse" />
+          <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white">
+            Forex Watchlist
+          </h2>
         </div>
         <span className="text-xs font-medium text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20 flex items-center gap-1.5">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
           Live Feed Active
         </span>
       </div>
 
       <div className="w-full max-w-6xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         {[
-          { label: "EUR/USD", data: marketData.eurusd, color: "emerald" },
-          { label: "Gold XAU/USD", data: marketData.xauusd, color: "emerald" },
-          { label: "EUR/GBP", data: marketData.eurgbp, color: "rose" },
-          { label: "USD/JPY", data: marketData.usdjpy, color: "emerald" },
+          { label: 'EUR/USD', data: marketData.eurusd, color: 'emerald' },
+          { label: 'Gold XAU/USD', data: marketData.xauusd, color: 'emerald' },
+          { label: 'EUR/GBP', data: marketData.eurgbp, color: 'rose' },
+          { label: 'USD/JPY', data: marketData.usdjpy, color: 'emerald' },
         ].map(({ label, data, color }) => (
-          <div key={label} className="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3.5 flex items-center justify-between shadow-lg">
+          <div
+            key={label}
+            className="bg-slate-900/60 border border-slate-800/80 rounded-xl p-3.5 flex items-center justify-between shadow-lg"
+          >
             <div>
-              <span className="text-[11px] font-bold text-slate-400 block tracking-wide">{label}</span>
+              <span className="text-[11px] font-bold text-slate-400 block tracking-wide">
+                {label}
+              </span>
               <span className="text-base font-mono font-bold text-white">{data.price}</span>
             </div>
             <div className="text-right">
-              <span className={`text-[11px] font-semibold text-${color}-400 bg-${color}-500/10 px-1.5 py-0.5 rounded border border-${color}-500/20`}>
+              <span
+                className={`text-[11px] font-semibold text-${color}-400 bg-${color}-500/10 px-1.5 py-0.5 rounded border border-${color}-500/20`}
+              >
                 {data.change}
               </span>
               <span className="block text-[9px] text-slate-500 mt-0.5">{data.status}</span>
@@ -325,7 +385,8 @@ export default function HubClient({ userProfile }: { userProfile: UserProfile })
       )}
 
       <footer className="w-full max-w-6xl text-center py-6 text-xs text-slate-500 border-t border-slate-900 mt-4">
-        &copy; {new Date().getFullYear()} RUTTA.COM Central Portal. All Rights Reserved. Built with Next.js & Tailwind CSS.
+        &copy; {new Date().getFullYear()} RUTTA.COM Central Portal. All Rights Reserved. Built with
+        Next.js &amp; Tailwind CSS.
       </footer>
     </main>
   );
