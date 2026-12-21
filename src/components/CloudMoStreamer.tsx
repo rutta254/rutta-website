@@ -31,7 +31,6 @@ export default function CloudMoStreamer() {
   const [bookmarks, setBookmarks] = useState<string[]>([]);
   const [notice, setNotice] = useState('');
 
-  // Load saved progress & bookmarks
   useEffect(() => {
     try {
       const rawProgress = localStorage.getItem(PROGRESS_KEY);
@@ -43,7 +42,6 @@ export default function CloudMoStreamer() {
     }
   }, []);
 
-  // Support Telegram deep links: /mr-universe?view=cloudmo&movie=deep-orbit
   useEffect(() => {
     const movieParam = searchParams.get('movie');
     if (movieParam && movies.some((m) => m.slug === movieParam)) {
@@ -89,7 +87,7 @@ export default function CloudMoStreamer() {
   };
 
   const handleCopyTelegramLink = async (slug: string) => {
-    const url = `${window.location.origin}/mr-universe?view=cloudmo&movie=${slug}`;
+    const url = `${window.location.origin}/cloudmo?movie=${slug}`;
     try {
       await navigator.clipboard.writeText(url);
       setNotice('Telegram share link copied! Paste it into your CloudMo channel.');
@@ -116,14 +114,15 @@ export default function CloudMoStreamer() {
   const suggestedMovies = useMemo(() => {
     return movies
       .filter((m) => m.slug !== activeMovie.slug)
-      .sort((a, b) => (a.genre === activeMovie.genre ? -1 : b.genre === activeMovie.genre ? 1 : 0));
+      .sort((a, b) =>
+        a.genre === activeMovie.genre ? -1 : b.genre === activeMovie.genre ? 1 : 0
+      );
   }, [movies, activeMovie]);
 
   const isBookmarked = bookmarks.includes(activeMovie.slug);
 
   return (
     <div className="space-y-6">
-      {/* Search & Filter Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 rounded-2xl bg-slate-900/90 border border-slate-800 p-4">
         <div className="flex flex-wrap items-center gap-2">
           {(['all', 'continue', 'saved'] as const).map((mode) => (
@@ -137,7 +136,11 @@ export default function CloudMoStreamer() {
                   : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
               }`}
             >
-              {mode === 'all' ? 'All Movies' : mode === 'continue' ? 'Continue Watching' : `Saved (${bookmarks.length})`}
+              {mode === 'all'
+                ? 'All Movies'
+                : mode === 'continue'
+                  ? 'Continue Watching'
+                  : `Saved (${bookmarks.length})`}
             </button>
           ))}
         </div>
@@ -157,7 +160,6 @@ export default function CloudMoStreamer() {
         </div>
       )}
 
-      {/* Main Theater Player Window */}
       <section className="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden shadow-2xl">
         <div className="relative bg-black aspect-video w-full">
           {activeMovie.streamUrl ? (
@@ -170,7 +172,11 @@ export default function CloudMoStreamer() {
               className="w-full h-full object-contain"
               onLoadedMetadata={(e) => {
                 const vid = e.currentTarget;
-                if (activeProgress && activeProgress.currentTime > 5 && activeProgress.currentTime < vid.duration - 10) {
+                if (
+                  activeProgress &&
+                  activeProgress.currentTime > 5 &&
+                  activeProgress.currentTime < vid.duration - 10
+                ) {
                   vid.currentTime = activeProgress.currentTime;
                 }
               }}
@@ -180,12 +186,15 @@ export default function CloudMoStreamer() {
                   handleSaveProgress(vid.currentTime, vid.duration);
                 }
               }}
-              onPause={(e) => handleSaveProgress(e.currentTarget.currentTime, e.currentTarget.duration)}
+              onPause={(e) =>
+                handleSaveProgress(e.currentTarget.currentTime, e.currentTarget.duration)
+              }
             />
           ) : (
             <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center space-y-4">
               <p className="text-sm text-slate-300 max-w-md">
-                This movie is hosted externally on TeraBox. Launch the player below to stream via your TeraBox referral link.
+                This movie is hosted externally on TeraBox. Launch the player below to stream via
+                your TeraBox referral link.
               </p>
               <a
                 href={activeMovie.teraboxUrl}
@@ -199,7 +208,6 @@ export default function CloudMoStreamer() {
           )}
         </div>
 
-        {/* Player Info & Actions */}
         <div className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -254,15 +262,21 @@ export default function CloudMoStreamer() {
         </div>
       </section>
 
-      {/* Library Grid */}
       <section className="space-y-3">
         <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-300">
-          {filterMode === 'all' ? 'CloudMo Library' : filterMode === 'saved' ? 'Saved Movies' : 'Continue Watching'}
+          {filterMode === 'all'
+            ? 'CloudMo Library'
+            : filterMode === 'saved'
+              ? 'Saved Movies'
+              : 'Continue Watching'}
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredMovies.map((movie) => {
             const p = progressMap[movie.slug];
-            const pct = p && p.duration > 0 ? Math.min(100, Math.round((p.currentTime / p.duration) * 100)) : 0;
+            const pct =
+              p && p.duration > 0
+                ? Math.min(100, Math.round((p.currentTime / p.duration) * 100))
+                : 0;
             const isSelected = movie.slug === activeMovie.slug;
 
             return (
@@ -270,7 +284,9 @@ export default function CloudMoStreamer() {
                 key={movie.id}
                 onClick={() => setSelectedSlug(movie.slug)}
                 className={`group rounded-2xl bg-slate-900 border overflow-hidden cursor-pointer transition ${
-                  isSelected ? 'border-amber-400 ring-1 ring-amber-400/30' : 'border-slate-800 hover:border-slate-600'
+                  isSelected
+                    ? 'border-amber-400 ring-1 ring-amber-400/30'
+                    : 'border-slate-800 hover:border-slate-600'
                 }`}
               >
                 <div className="relative h-40 overflow-hidden">
@@ -287,7 +303,9 @@ export default function CloudMoStreamer() {
                 </div>
                 <div className="p-4 space-y-1.5">
                   <div className="flex items-center justify-between text-[11px] text-slate-400">
-                    <span>{movie.genre} &bull; {movie.year}</span>
+                    <span>
+                      {movie.genre} &bull; {movie.year}
+                    </span>
                     {pct > 0 && <span className="text-amber-300 font-semibold">{pct}%</span>}
                   </div>
                   <h4 className="text-sm font-bold text-white truncate">{movie.title}</h4>
@@ -298,7 +316,6 @@ export default function CloudMoStreamer() {
         </div>
       </section>
 
-      {/* Suggested Next Movies */}
       <section className="space-y-3 pt-2 border-t border-slate-800">
         <h3 className="text-sm font-extrabold uppercase tracking-wider text-amber-400">
           Suggested For You
@@ -321,7 +338,9 @@ export default function CloudMoStreamer() {
               />
               <div className="min-w-0">
                 <p className="text-xs font-bold text-white truncate">{movie.title}</p>
-                <p className="text-[11px] text-slate-400">{movie.genre} &bull; {movie.duration}</p>
+                <p className="text-[11px] text-slate-400">
+                  {movie.genre} &bull; {movie.duration}
+                </p>
               </div>
             </button>
           ))}

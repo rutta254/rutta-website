@@ -13,7 +13,7 @@ export default function MrUniverseClientPage() {
 
   const handleCloudMoreClick = () => {
     setSelectedToggle('cloudmore');
-    router.push('/cloudmore-collections');
+    router.push('/cloudmo');
   };
 
   const handleVenetiaClick = () => {
@@ -38,7 +38,6 @@ export default function MrUniverseClientPage() {
           </p>
         </header>
 
-        {/* Two Centered Toggles Only */}
         <section className="w-full grid grid-cols-1 sm:grid-cols-2 gap-5">
           <button
             type="button"
@@ -54,10 +53,10 @@ export default function MrUniverseClientPage() {
             </span>
             <span className="text-lg font-black">CloudMore</span>
             <span className="text-xs text-slate-400">
-              Opens the CloudMore streaming &amp; catalog page directly.
+              Opens the standalone CloudMore movie streaming page.
             </span>
             <span className="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-slate-950 border border-slate-700 text-amber-300">
-              Open Page &rarr;
+              Open Stream &rarr;
             </span>
           </button>
 

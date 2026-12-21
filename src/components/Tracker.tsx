@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 
 function send(type: 'view' | 'ping', path: string) {
+  if (!path) return;
   fetch('/api/track', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -15,12 +16,11 @@ function send(type: 'view' | 'ping', path: string) {
 export default function Tracker() {
   const pathname = usePathname();
 
-  // One page view each time the page changes
   useEffect(() => {
+    if (!pathname) return;
     send('view', pathname);
   }, [pathname]);
 
-  // "Still here" signal every 2 minutes while the tab is visible
   useEffect(() => {
     const id = setInterval(() => {
       if (document.visibilityState === 'visible') {

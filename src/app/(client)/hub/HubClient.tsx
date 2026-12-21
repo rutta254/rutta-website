@@ -75,7 +75,6 @@ function HayaGroupCard() {
         </div>
       </div>
 
-      {/* Sub-items */}
       {expanded && (
         <div className="mt-2 space-y-2">
           <Link
@@ -195,7 +194,6 @@ export default function HubClient({ userProfile }: { userProfile: UserProfile })
 
   return (
     <main className="min-h-screen bg-slate-950 text-slate-50 flex flex-col items-center justify-between p-6 sm:p-12 overflow-x-hidden">
-      {/* Top Navbar */}
       <nav className="w-full max-w-6xl flex items-center justify-between py-2 border-b border-slate-900 mb-4">
         <div className="flex items-center space-x-2">
           <Link
@@ -244,7 +242,6 @@ export default function HubClient({ userProfile }: { userProfile: UserProfile })
         )}
       </nav>
 
-      {/* Hero */}
       <div className="w-full max-w-6xl text-center space-y-4 my-4">
         <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-white">
           Engineering, Apparel &amp; Visual Art
@@ -255,12 +252,9 @@ export default function HubClient({ userProfile }: { userProfile: UserProfile })
         </p>
       </div>
 
-      {/* Business Cards */}
       <div className="w-full max-w-6xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 my-6">
-        {/* Haya Group — expandable */}
         <HayaGroupCard />
 
-        {/* CloudMore Collections */}
         <Link href="/cloudmore-collections" className="group flex flex-col">
           <div className="h-full bg-slate-900/80 border border-slate-800 rounded-2xl p-6 shadow-xl transition-all duration-300 group-hover:border-purple-500/50 group-hover:bg-slate-900 flex flex-col justify-between">
             <div>
@@ -280,7 +274,6 @@ export default function HubClient({ userProfile }: { userProfile: UserProfile })
           </div>
         </Link>
 
-        {/* Mr.Universe */}
         <Link href="/mr-universe" className="group flex flex-col">
           <div className="h-full bg-slate-900/80 border border-slate-800 rounded-2xl p-6 shadow-xl transition-all duration-300 group-hover:border-amber-500/50 group-hover:bg-slate-900 flex flex-col justify-between">
             <div>
@@ -300,7 +293,6 @@ export default function HubClient({ userProfile }: { userProfile: UserProfile })
           </div>
         </Link>
 
-        {/* Art4U */}
         <div className="h-full bg-slate-900/80 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col justify-between">
           <div>
             <div className="w-10 h-10 rounded-xl bg-emerald-600/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 font-bold mb-4">
@@ -317,7 +309,6 @@ export default function HubClient({ userProfile }: { userProfile: UserProfile })
         </div>
       </div>
 
-      {/* Forex Watchlist */}
       <div className="w-full max-w-6xl flex flex-col sm:flex-row items-start sm:items-center justify-between mt-8 mb-4 px-2 border-b border-slate-900 pb-3 gap-2">
         <div className="flex items-center space-x-2">
           <div className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse" />
@@ -360,7 +351,6 @@ export default function HubClient({ userProfile }: { userProfile: UserProfile })
         ))}
       </div>
 
-      {/* Session Timer + Account Actions */}
       {userProfile && (
         <div className="w-full max-w-6xl border-t border-slate-800 pt-6 pb-2 flex flex-col sm:flex-row items-center justify-between gap-4">
           <SessionTimer />
