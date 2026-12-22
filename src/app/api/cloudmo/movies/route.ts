@@ -104,3 +104,30 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Failed to save movie' }, { status: 500 });
   }
 }
+
+// Admin only: remove a movie, with its saved and progress records.
+export async function DELETE(req: NextRequest) {
+  try {
+    const { isAdmin } = await getIsAdmin();
+    if (!isAdmin) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const slug = req.nextUrl.searchParams.get('slug') ?? '';
+    const movie = await prisma.cloudMoMovie.findUnique({ where: { slug } });
+    if (!movie) {
+      return NextResponse.json({ error: 'Movie not found' }, { status: 404 });
+    }
+
+    await prisma.$transaction([
+      prisma.watchProgress.deleteMany({ where: { movieId: movie.id } }),
+      prisma.movieBookmark.deleteMany({ where: { movieId: movie.id } }),
+      prisma.cloudMoMovie.delete({ where: { id: movie.id } }),
+    ]);
+
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error('DELETE /api/cloudmo/movies error:', err);
+    return NextResponse.json({ error: 'Failed to delete movie' }, { status: 500 });
+  }
+}
