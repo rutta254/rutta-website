@@ -1,221 +1,209 @@
 'use client';
 
-import { Suspense, useMemo, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useState } from 'react';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 
-type VenetiaProduct = {
-  slug: string;
-  category: 'Files' | 'Writing Tools' | 'Family Seats';
-  title: string;
-  priceKes: number;
-  billing: string;
-  summary: string;
+type ToggleItem = {
+  id: string;
+  label: string;
+  badge: string;
+  description: string;
+  options: { name: string; detail: string; term: string }[];
 };
 
-const VENETIA_COLORS = ['#020617', '#1e1b4b', '#312e81'];
+const VENESIA_COLORS = ['#020617', '#1e1b4b', '#312e81'];
 
-const CATALOG: VenetiaProduct[] = [
+const TOGGLES: ToggleItem[] = [
   {
-    slug: 'research-templates-pack',
-    category: 'Files',
-    title: 'Cloud & Research Docs Pack',
-    priceKes: 950,
-    billing: 'One-time file',
-    summary: 'Structured briefs, citation sheets, and delivery checklists.',
+    id: 'premium-apps',
+    label: 'Premium Apps',
+    badge: 'Toggle 1',
+    description: 'Curated productivity, media, and utility app packages ready for deployment.',
+    options: [
+      { name: 'Creator Suite Pro', detail: 'Desktop & mobile editing toolkit', term: 'License pack' },
+      { name: 'Utilities Bundle', detail: 'File sync, archive, and capture tools', term: 'Per device' },
+      { name: 'Telegram Companion', detail: 'Bot & channel delivery helpers', term: 'Workspace' },
+    ],
   },
   {
-    slug: 'writer-workspace-pass',
-    category: 'Writing Tools',
-    title: 'Editorial Workspace Pass',
-    priceKes: 1800,
-    billing: '30-day access',
-    summary: 'Legitimate client-ready writing kit and draft vault slot.',
+    id: 'premium-accounts',
+    label: 'Premium Accounts',
+    badge: 'Toggle 2',
+    description: 'Streaming, audio, and caller-ID seat allocations with controlled login/access notes.',
+    options: [
+      { name: 'Netflix', detail: 'Profile/screen slot allocation & access instructions', term: 'Monthly cycle' },
+      { name: 'Spotify', detail: 'Family/duo member invite or seat access', term: 'Monthly cycle' },
+      { name: 'Truecaller Gold', detail: 'Caller ID & spam-protection tier allocation', term: 'Term pass' },
+    ],
   },
   {
-    slug: 'family-media-seat',
-    category: 'Family Seats',
-    title: 'Authorized Family Seat Lease',
-    priceKes: 650,
-    billing: 'Per cycle',
-    summary: 'Time-boxed member access for household/family-managed plans.',
+    id: 'documents',
+    label: 'Documents',
+    badge: 'Toggle 3',
+    description: 'Structured templates, research packs, SOPs, and downloadable reference files.',
+    options: [
+      { name: 'Research & Brief Kits', detail: 'Outlines, checklists, and formatting sheets', term: 'Instant file' },
+      { name: 'Ops & Cloud SOPs', detail: 'Runbooks, checklists, and architecture notes', term: 'Bundle' },
+      { name: 'Client Handover Docs', detail: 'Proposals, invoices, and delivery logs', term: 'Editable pack' },
+    ],
+  },
+  {
+    id: 'writing-tools',
+    label: 'Writing Tools',
+    badge: 'Toggle 4',
+    description: 'Online writing workspaces, grammar/style suites, and editorial accounts.',
+    options: [
+      { name: 'Editorial Workspace', detail: 'Drafting, revision, and export environment', term: 'Seat pass' },
+      { name: 'Citation & Research Pass', detail: 'Reference management and formatting tools', term: 'Term pass' },
+      { name: 'Copy & Brief Suite', detail: 'Structured templates for client deliverables', term: 'Workspace' },
+    ],
+  },
+  {
+    id: 'forex',
+    label: 'Forex',
+    badge: 'Toggle 5',
+    description: 'Market watchlists, session trackers, and Telegram/Discord alert routing.',
+    options: [
+      { name: 'FX Pair Watchlist', detail: 'Majors, metals, and session open markers', term: 'Live feed' },
+      { name: 'Alert Webhooks', detail: 'Route signals to Telegram or Discord channels', term: 'Channel hook' },
+      { name: 'Journal Templates', detail: 'Risk, entry, and review spreadsheets', term: 'Pack' },
+    ],
+  },
+  {
+    id: 'cloud',
+    label: 'Cloud',
+    badge: 'Toggle 6',
+    description: 'Your core cloud engineering space for storage, pipelines, and future checkout hooks.',
+    options: [
+      { name: 'Object & Media Storage', detail: 'Direct bucket routing & masked stream endpoints', term: 'Infrastructure' },
+      { name: 'Bot & Link Bridges', detail: 'Telegram-to-Venesia deep-link attribution', term: 'Automation' },
+      { name: 'Vault & Checkout Queue', detail: 'Payment rails pending integration (M-Pesa, Card, Bank, K-Bill, Binance)', term: 'Upcoming' },
+    ],
   },
 ];
 
-const PAYMENT_METHODS = [
-  'M-Pesa STK',
-  'Card (Paystack)',
-  'Bank Transfer',
-  'K-Bill',
-  'Binance Pay',
-] as const;
+export default function VenesiaCloudPage() {
+  const [openId, setOpenId] = useState<string>('premium-accounts');
+  const [selectedOption, setSelectedOption] = useState<string>('Netflix');
 
-function VenetiaShopContent() {
-  const searchParams = useSearchParams();
-  const source = searchParams.get('src') || searchParams.get('utm_source') || 'direct';
-  const preselectedSlug = searchParams.get('item') || '';
-
-  const [filter, setFilter] = useState<'All' | VenetiaProduct['category']>('All');
-  const [selectedSlug, setSelectedSlug] = useState<string>(preselectedSlug);
-  const [paymentMethod, setPaymentMethod] = useState<(typeof PAYMENT_METHODS)[number]>('M-Pesa STK');
-  const [notice, setNotice] = useState('');
-
-  const visibleItems = useMemo(
-    () => (filter === 'All' ? CATALOG : CATALOG.filter((p) => p.category === filter)),
-    [filter]
-  );
-
-  const activeProduct = CATALOG.find((p) => p.slug === selectedSlug) || null;
+  const activeToggle = TOGGLES.find((t) => t.id === openId) ?? TOGGLES[0];
 
   return (
     <div
       className="min-h-screen flex flex-col text-slate-100 overflow-x-hidden"
-      style={{ backgroundColor: VENETIA_COLORS[0] }}
+      style={{ backgroundColor: VENESIA_COLORS[0] }}
     >
       <SiteHeader
-        initials="VN"
-        nameFirst="Venetia"
-        nameSecond="Shop"
+        initials="VC"
+        nameFirst="Venesia"
+        nameSecond="Cloud"
         accent="amber"
         backHref="/mr-universe"
         backLabel="Mr. Universe"
       />
 
       <main
-        className="flex-1 px-4 sm:px-8 py-10"
+        className="flex-1 flex flex-col items-center justify-center px-4 sm:px-8 py-12"
         style={{
-          background: `linear-gradient(to bottom, ${VENETIA_COLORS[0]}, ${VENETIA_COLORS[1]}, ${VENETIA_COLORS[2]})`,
+          background: `linear-gradient(to bottom, ${VENESIA_COLORS[0]}, ${VENESIA_COLORS[1]}, ${VENESIA_COLORS[2]})`,
         }}
       >
-        <div className="max-w-6xl mx-auto space-y-8 page-in">
-          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-6">
-            <div className="space-y-1.5">
-              <p className="text-xs font-extrabold uppercase tracking-widest text-amber-300">
-                Channel: {source}
-              </p>
-              <h1 className="text-3xl sm:text-5xl font-black text-white">
-                Venetia <span className="text-amber-400">Cloud Shop</span>
-              </h1>
-              <p className="text-sm text-white/70 max-w-xl">
-                Files, writing kits, and time-boxed vault deliveries with unified checkout.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {(['All', 'Files', 'Writing Tools', 'Family Seats'] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setFilter(tab)}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                    filter === tab
-                      ? 'bg-amber-400 text-slate-950 border-amber-300'
-                      : 'bg-black/30 text-slate-200 border-white/15 hover:border-amber-400/60'
-                  }`}
-                >
-                  {tab}
-                </button>
-              ))}
-            </div>
+        <div className="w-full max-w-4xl mx-auto flex flex-col items-center text-center space-y-9 page-in">
+          <div className="space-y-2.5">
+            <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-white">
+              Venesia <span className="text-amber-400">Cloud</span>
+            </h1>
+            <p className="text-sm sm:text-base text-white/75 max-w-xl mx-auto">
+              Select a toggle below to inspect available items and workspace modules.
+            </p>
           </div>
 
-          {notice && (
-            <div className="rounded-xl bg-amber-400/15 border border-amber-400/40 px-4 py-3 text-xs text-amber-100">
-              {notice}
-            </div>
-          )}
-
-          <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {visibleItems.map((item) => (
-              <article
-                key={item.slug}
-                className="rounded-2xl bg-black/30 border border-white/10 p-6 flex flex-col justify-between gap-5"
-              >
-                <div className="space-y-2">
-                  <span className="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/30">
-                    {item.category}
+          <div className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {TOGGLES.map((toggle) => {
+              const isOpen = toggle.id === openId;
+              return (
+                <button
+                  key={toggle.id}
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => {
+                    setOpenId(toggle.id);
+                    setSelectedOption(toggle.options[0]?.name ?? '');
+                  }}
+                  className={`rounded-2xl border p-5 flex flex-col items-center text-center gap-1.5 transition cursor-pointer ${
+                    isOpen
+                      ? 'bg-amber-400/15 border-amber-400 text-white shadow-lg shadow-amber-500/10'
+                      : 'bg-black/30 border-white/15 text-slate-200 hover:border-amber-400/60'
+                  }`}
+                >
+                  <span className="text-[10px] font-extrabold uppercase tracking-widest text-amber-300">
+                    {toggle.badge}
                   </span>
-                  <h2 className="text-xl font-black text-white">{item.title}</h2>
-                  <p className="text-xs text-white/70 leading-relaxed">{item.summary}</p>
-                </div>
+                  <span className="text-base font-black text-white">{toggle.label}</span>
+                  <span className="text-[11px] text-white/65">
+                    {isOpen ? 'Expanded' : 'Click to expand'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
-                <div className="space-y-3 pt-3 border-t border-white/10">
-                  <div className="flex items-baseline justify-between">
-                    <span className="text-lg font-black text-amber-300">
-                      KES {item.priceKes.toLocaleString()}
-                    </span>
-                    <span className="text-[11px] text-white/60">{item.billing}</span>
-                  </div>
+          <section className="w-full max-w-3xl rounded-2xl bg-slate-950/75 border border-amber-400/35 p-6 sm:p-8 flex flex-col items-center text-center space-y-5">
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-extrabold uppercase tracking-widest text-amber-300">
+                {activeToggle.badge}
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-black text-white">
+                {activeToggle.label}
+              </h2>
+              <p className="text-xs sm:text-sm text-white/75 max-w-lg mx-auto">
+                {activeToggle.description}
+              </p>
+            </div>
+
+            <div className="w-full grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {activeToggle.options.map((opt) => {
+                const picked = selectedOption === opt.name;
+                return (
                   <button
+                    key={opt.name}
                     type="button"
-                    onClick={() => {
-                      setSelectedSlug(item.slug);
-                      setNotice('');
-                    }}
-                    className="w-full rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 py-2.5 text-xs font-extrabold transition cursor-pointer"
-                  >
-                    Select &amp; Checkout
-                  </button>
-                </div>
-              </article>
-            ))}
-          </section>
-
-          {activeProduct && (
-            <section className="rounded-2xl bg-slate-950/75 border border-amber-400/30 p-6 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs uppercase font-bold text-amber-300">Checkout Draft</p>
-                  <h3 className="text-xl font-black text-white">
-                    {activeProduct.title} — KES {activeProduct.priceKes.toLocaleString()}
-                  </h3>
-                </div>
-                <span className="text-xs text-white/60">Attribution: {source}</span>
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                {PAYMENT_METHODS.map((method) => (
-                  <button
-                    key={method}
-                    type="button"
-                    onClick={() => setPaymentMethod(method)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                      paymentMethod === method
+                    onClick={() => setSelectedOption(opt.name)}
+                    className={`rounded-xl border p-4 flex flex-col items-center text-center gap-1.5 transition cursor-pointer ${
+                      picked
                         ? 'bg-amber-400 text-slate-950 border-amber-300'
-                        : 'bg-black/30 text-slate-200 border-white/15'
+                        : 'bg-black/35 border-white/10 text-white hover:border-amber-400/60'
                     }`}
                   >
-                    {method}
+                    <span className="text-sm font-black">{opt.name}</span>
+                    <span
+                      className={`text-[11px] leading-snug ${
+                        picked ? 'text-slate-900' : 'text-white/70'
+                      }`}
+                    >
+                      {opt.detail}
+                    </span>
+                    <span
+                      className={`text-[10px] font-bold uppercase tracking-wider mt-1 ${
+                        picked ? 'text-slate-950' : 'text-amber-300'
+                      }`}
+                    >
+                      {opt.term}
+                    </span>
                   </button>
-                ))}
-              </div>
+                );
+              })}
+            </div>
 
-              <button
-                type="button"
-                onClick={() =>
-                  setNotice(
-                    `Ready to initiate ${paymentMethod} for "${activeProduct.title}" (source: ${source}). Connect POST /api/payments/initiate next.`
-                  )
-                }
-                className="rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 px-5 py-2.5 text-xs font-extrabold transition cursor-pointer"
-              >
-                Continue with {paymentMethod}
-              </button>
-            </section>
-          )}
+            <div className="rounded-xl bg-black/35 border border-white/10 px-4 py-2.5 text-xs text-amber-100">
+              Selected: <span className="font-bold">{selectedOption || activeToggle.label}</span> — checkout integration is queued for the next step.
+            </div>
+          </section>
         </div>
       </main>
 
-      <SiteFooter name="Venetia Shop" background={VENETIA_COLORS[2]} />
+      <SiteFooter name="Venesia Cloud" background={VENESIA_COLORS[2]} />
     </div>
-  );
-}
-
-export default function VenetiaPage() {
-  return (
-    <Suspense fallback={<div className="min-h-screen bg-slate-950 text-white p-8">Loading...</div>}>
-      <VenetiaShopContent />
-    </Suspense>
   );
 }
