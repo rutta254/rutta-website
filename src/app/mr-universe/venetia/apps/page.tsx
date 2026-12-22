@@ -16,7 +16,6 @@ const VENETIA_COLORS = ['#020617', '#1e1b4b', '#312e81'];
 export default function VenetiaAppsPage() {
   const [listings, setListings] = useState<VenetiaListing[]>(DEFAULT_VENETIA_LISTINGS);
   const [page, setPage] = useState(1);
-  const [modeById, setModeById] = useState<Record<string, 'install' | 'purchase'>>({});
 
   useEffect(() => {
     try {
@@ -44,13 +43,9 @@ export default function VenetiaAppsPage() {
     return apps.slice(start, start + PAGE_SIZE);
   }, [apps, safePage]);
 
-  const setCardMode = (id: string, mode: 'install' | 'purchase') => {
-    setModeById((prev) => ({ ...prev, [id]: mode }));
-  };
-
   return (
     <div
-      className="min-h-screen flex flex-col text-slate-100 overflow-x-hidden"
+      className="min-h-dvh lg:h-dvh flex flex-col text-slate-100 overflow-x-hidden lg:overflow-hidden"
       style={{ backgroundColor: VENETIA_COLORS[0] }}
     >
       <SiteHeader
@@ -63,128 +58,87 @@ export default function VenetiaAppsPage() {
       />
 
       <main
-        className="flex-1 px-4 sm:px-8 py-10"
+        className="flex-1 min-h-0 flex flex-col justify-between px-4 sm:px-6 py-3"
         style={{
           background: `linear-gradient(to bottom, ${VENETIA_COLORS[0]}, ${VENETIA_COLORS[1]}, ${VENETIA_COLORS[2]})`,
         }}
       >
-        <div className="max-w-6xl mx-auto space-y-8 page-in">
-          <div className="text-center space-y-2">
-            <h1 className="text-3xl sm:text-5xl font-black text-white">
+        <div className="w-full max-w-6xl mx-auto flex-1 min-h-0 flex flex-col gap-2.5">
+          <div className="text-center shrink-0">
+            <h1 className="text-xl sm:text-2xl font-black text-white leading-tight">
               Venetia <span className="text-amber-400">Premium Apps</span>
             </h1>
-            <p className="text-sm text-white/75">
-              Page {safePage} of {totalPages} &bull; Up to {PAGE_SIZE} apps per page (3:4 ratio).
-            </p>
           </div>
 
-          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {pageApps.map((app) => {
-              const mode = modeById[app.id] ?? 'purchase';
-              return (
-                <article
-                  key={app.id}
-                  className="aspect-[3/4] rounded-2xl bg-black/35 border border-white/15 hover:border-amber-400 p-5 flex flex-col justify-between transition"
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <Link
-                        href={`/mr-universe/venetia/apps/${app.slug}`}
-                        className="flex items-center gap-3 min-w-0"
-                      >
-                        {app.imageUrl ? (
-                          <img
-                            src={app.imageUrl}
-                            alt={app.name}
-                            className="w-12 h-12 rounded-xl object-cover border border-white/15 shrink-0"
-                          />
-                        ) : (
-                          <span className="w-12 h-12 rounded-xl bg-amber-400/15 border border-amber-400/30 flex items-center justify-center text-2xl shrink-0">
-                            {app.logo}
-                          </span>
-                        )}
-                        <div className="min-w-0">
-                          <h2 className="text-base font-black text-white truncate">{app.name}</h2>
-                          <p className="text-[11px] text-white/60">{app.billing}</p>
-                        </div>
-                      </Link>
-                      <span className="text-xs font-extrabold px-2.5 py-1 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30 shrink-0">
-                        KES {app.priceKes.toLocaleString()}
+          <section className="flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 lg:grid-rows-2 gap-3">
+            {pageApps.map((app) => (
+              <Link
+                key={app.id}
+                href={`/mr-universe/venetia/apps/${app.slug}`}
+                className="rounded-xl bg-black/35 border border-white/15 hover:border-amber-400 p-4 flex flex-col justify-between transition min-h-0"
+              >
+                <div className="flex items-start justify-between gap-2 min-h-0">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {app.imageUrl ? (
+                      <img
+                        src={app.imageUrl}
+                        alt={app.name}
+                        className="w-10 h-10 rounded-lg object-cover border border-white/15 shrink-0"
+                      />
+                    ) : (
+                      <span className="w-10 h-10 rounded-lg bg-amber-400/15 border border-amber-400/30 flex items-center justify-center text-xl shrink-0">
+                        {app.logo}
                       </span>
+                    )}
+                    <div className="min-w-0">
+                      <h2 className="text-sm font-black text-white truncate">{app.name}</h2>
+                      <p className="text-[11px] text-white/70 truncate">{app.shortDesc}</p>
                     </div>
-
-                    <p className="text-xs text-white/80 leading-relaxed">{app.shortDesc}</p>
-                    <p className="text-[11px] text-white/60 line-clamp-3">{app.description}</p>
                   </div>
+                  <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30 shrink-0">
+                    KES {app.priceKes.toLocaleString()}
+                  </span>
+                </div>
 
-                  <div className="space-y-3 pt-3 border-t border-white/10">
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setCardMode(app.id, 'install')}
-                        className={`py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
-                          mode === 'install'
-                            ? 'bg-sky-400 text-slate-950 border-sky-300'
-                            : 'bg-slate-950/70 text-white/80 border-white/10'
-                        }`}
-                      >
-                        Install Guide
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setCardMode(app.id, 'purchase')}
-                        className={`py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
-                          mode === 'purchase'
-                            ? 'bg-amber-400 text-slate-950 border-amber-300'
-                            : 'bg-slate-950/70 text-white/80 border-white/10'
-                        }`}
-                      >
-                        Purchase
-                      </button>
-                    </div>
-
-                    <Link
-                      href={`/mr-universe/venetia/apps/${app.slug}?mode=${mode}`}
-                      className="block w-full text-center rounded-xl bg-white/10 hover:bg-amber-400 hover:text-slate-950 py-2 text-xs font-extrabold transition"
-                    >
-                      {mode === 'install'
-                        ? 'View Platforms & Install →'
-                        : 'Select Delivery & Checkout →'}
-                    </Link>
-                  </div>
-                </article>
-              );
-            })}
+                <div className="flex items-center justify-between pt-2 border-t border-white/10 text-[11px] shrink-0">
+                  <span className="text-white/60 truncate">{app.billing}</span>
+                  <span className="font-extrabold text-amber-300">Open App &rarr;</span>
+                </div>
+              </Link>
+            ))}
           </section>
 
-          <nav aria-label="Pagination" className="flex flex-wrap items-center justify-center gap-2">
+          <nav
+            aria-label="Pagination"
+            className="flex items-center justify-center gap-1.5 shrink-0"
+          >
             <button
               type="button"
               disabled={safePage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="px-4 py-2 rounded-xl bg-black/30 border border-white/15 text-xs font-bold disabled:opacity-40 cursor-pointer"
+              className="px-3 py-1 rounded-lg bg-black/30 border border-white/15 text-[11px] font-bold disabled:opacity-40 cursor-pointer"
             >
-              Previous
+              Prev
             </button>
             {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((num) => (
               <button
                 key={num}
                 type="button"
                 onClick={() => setPage(num)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold border cursor-pointer ${
+                className={`px-3 py-1 rounded-lg text-[11px] font-extrabold border cursor-pointer ${
                   safePage === num
                     ? 'bg-amber-400 text-slate-950 border-amber-300'
                     : 'bg-black/30 text-white border-white/15'
                 }`}
               >
-                Page {num}
+                {num}
               </button>
             ))}
             <button
               type="button"
               disabled={safePage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="px-4 py-2 rounded-xl bg-black/30 border border-white/15 text-xs font-bold disabled:opacity-40 cursor-pointer"
+              className="px-3 py-1 rounded-lg bg-black/30 border border-white/15 text-[11px] font-bold disabled:opacity-40 cursor-pointer"
             >
               Next
             </button>
