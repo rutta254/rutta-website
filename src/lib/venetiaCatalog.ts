@@ -8,9 +8,7 @@ export const VENETIA_CATEGORIES = [
 ] as const;
 
 export type VenetiaCategory = (typeof VENETIA_CATEGORIES)[number];
-
 export type VenetiaPlatform = 'Android' | 'iOS' | 'Windows' | 'macOS' | 'Web';
-
 export type VenetiaDeliveryChannel = 'whatsapp' | 'email' | 'telegram';
 
 export type VenetiaListing = {
@@ -39,7 +37,7 @@ export const CATEGORY_LABELS: Record<VenetiaCategory, { badge: string; title: st
 
 export const DEFAULT_VENETIA_LISTINGS: VenetiaListing[] = [
   {
-    id: 'app-1',
+    id: 'apps-1',
     slug: 'telegram-workspace-pass',
     category: 'apps',
     name: 'Telegram Workspace Pass',
@@ -50,32 +48,14 @@ export const DEFAULT_VENETIA_LISTINGS: VenetiaListing[] = [
     description: 'Managed workspace guidance and broadcast templates for Telegram operators.',
     platforms: ['Android', 'iOS', 'Windows', 'macOS'],
     installSteps: [
-      'Submit your preferred delivery contact (WhatsApp, Email, or Telegram).',
-      'Install the official Telegram client from your app store.',
-      'Follow the activation steps sent to your delivery channel.',
+      'Select your delivery channel (WhatsApp, Email, or Telegram).',
+      'Install the official Telegram client from your device store.',
+      'Apply the workspace instructions sent to your channel.',
     ],
     deliveryNote: 'Delivered to your selected WhatsApp, Email, or Telegram handle.',
   },
   {
-    id: 'app-2',
-    slug: 'clipcraft-studio',
-    category: 'apps',
-    name: 'ClipCraft Mobile Studio',
-    logo: '🎬',
-    priceKes: 900,
-    billing: 'One-time pass',
-    shortDesc: '9:16 templates, LUTs, and caption presets.',
-    description: 'Short-form editing presets built for TikTok, Reels, and YouTube Shorts.',
-    platforms: ['Android', 'iOS'],
-    installSteps: [
-      'Download ClipCraft from Google Play or the App Store.',
-      'Import the preset bundle sent via your chosen channel.',
-      'Verify export resolution before publishing.',
-    ],
-    deliveryNote: 'Preset pack dispatched after order logging.',
-  },
-  {
-    id: 'acc-1',
+    id: 'accounts-1',
     slug: 'spotify-family-seat',
     category: 'accounts',
     name: 'Spotify Family Member Seat',
@@ -86,14 +66,14 @@ export const DEFAULT_VENETIA_LISTINGS: VenetiaListing[] = [
     description: 'Authorized member slot allocation under a family-managed subscription.',
     platforms: ['Android', 'iOS', 'Windows', 'macOS', 'Web'],
     installSteps: [
-      'Provide your email or Telegram username for the invite.',
-      'Accept the household invitation before it expires.',
-      'Confirm your profile region matches the plan.',
+      'Submit your email or Telegram handle for the household invite.',
+      'Accept the invite before it expires.',
+      'Confirm your region matches the active plan.',
     ],
     deliveryNote: 'Invite instructions sent to your chosen channel.',
   },
   {
-    id: 'doc-1',
+    id: 'documents-1',
     slug: 'cloud-sops-bundle',
     category: 'documents',
     name: 'Cloud & Ops SOP Bundle',
@@ -111,7 +91,7 @@ export const DEFAULT_VENETIA_LISTINGS: VenetiaListing[] = [
     deliveryNote: 'Instant link or attachment via Email/Telegram.',
   },
   {
-    id: 'wrt-1',
+    id: 'writing-1',
     slug: 'editorial-draft-kit',
     category: 'writing',
     name: 'Editorial Workspace Kit',
@@ -129,7 +109,7 @@ export const DEFAULT_VENETIA_LISTINGS: VenetiaListing[] = [
     deliveryNote: 'Sent to your WhatsApp, Email, or Telegram.',
   },
   {
-    id: 'fx-1',
+    id: 'forex-1',
     slug: 'session-alerts-pack',
     category: 'forex',
     name: 'FX Session Alert Pack',
@@ -147,8 +127,8 @@ export const DEFAULT_VENETIA_LISTINGS: VenetiaListing[] = [
     deliveryNote: 'Delivered via Telegram or Email.',
   },
   {
-    id: 'cld-1',
-    slug: 'r2-proxy-blueprint',
+    id: 'cloud-1',
+    slug: 'stream-proxy-blueprint',
     category: 'cloud',
     name: 'Stream Proxy Blueprint',
     logo: '☁️',
@@ -158,7 +138,7 @@ export const DEFAULT_VENETIA_LISTINGS: VenetiaListing[] = [
     description: 'Reference configuration for masked media endpoints and Next.js App Router.',
     platforms: ['Web', 'Windows', 'macOS'],
     installSteps: [
-      'Submit your Email or Git/Telegram handle.',
+      'Submit your Email or Telegram handle.',
       'Review environment variables and bucket CORS rules.',
       'Run local typegen and build checks.',
     ],
