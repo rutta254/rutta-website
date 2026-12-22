@@ -1,32 +1,19 @@
-import Link from 'next/link';
-import { FaArrowLeft } from 'react-icons/fa6';
+import SiteHeader from '@/components/SiteHeader';
+
+const NAV = [
+  { href: '#about', label: 'About' },
+  { href: '#gallery', label: '9:16 Gallery' },
+];
 
 export default function CloudMoreHeader() {
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-900 bg-slate-950/85 backdrop-blur-md">
-      <div className="max-w-6xl mx-auto px-6 py-3 flex flex-wrap items-center justify-between gap-4">
-        <Link
-          href="/hub"
-          className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400 hover:text-purple-400 transition"
-        >
-          <FaArrowLeft /> Back to Hub
-        </Link>
-
-        <div className="flex items-center gap-2">
-          <span className="w-7 h-7 rounded-lg bg-purple-600/15 border border-purple-500/30 flex items-center justify-center text-purple-400 font-black text-xs">
-            CM
-          </span>
-          <span className="text-base font-extrabold tracking-wide text-white">
-            Cloud <span className="text-purple-400">More</span>
-          </span>
-        </div>
-
-        <nav className="flex items-center gap-5 text-xs font-semibold text-slate-400">
-          <a href="#about" className="hover:text-white transition">About</a>
-          <a href="#gallery" className="hover:text-white transition">9:16 Gallery</a>
-          <a href="#store" className="text-purple-300 hover:text-white transition">Store</a>
-        </nav>
-      </div>
-    </header>
+    <SiteHeader
+      initials="CM"
+      nameFirst="Cloud"
+      nameSecond="More"
+      accent="violet"
+      nav={NAV}
+      cta={{ href: '#store', label: 'Store' }}
+    />
   );
 }

@@ -175,6 +175,7 @@ model CloudMoMovie {
   updatedAt   DateTime        @updatedAt
   progress    WatchProgress[]
   bookmarks   MovieBookmark[]
+  trailerUrl String?
 }
 
 model WatchProgress {

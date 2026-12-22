@@ -2,319 +2,478 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { FaArrowLeft } from 'react-icons/fa6';
-import MerakiAboutSection from '../(client)/meraki-ranch/MerakiAboutSection';
-import MerakiOfferingsSection from '../(client)/meraki-ranch/MerakiOfferingsSection';
-import MerakiInvestorsSection from '../(client)/meraki-ranch/MerakiInvestorsSection';
+import SiteHeader from '@/components/SiteHeader';
+import SiteFooter from '@/components/SiteFooter';
 
 type MerakiItem = {
+  id: string;
   slug: string;
   section: string;
   title: string;
   tagline: string;
+  story: string;
   imageUrl: string | null;
+  galleryUrls: string[];
   unitLabel: string;
   priceKes: number;
   inStock: boolean;
 };
 
-const FALLBACK_CATEGORIES: MerakiItem[] = [
-  {
-    slug: 'bananas',
-    section: 'category',
-    title: 'Bananas',
-    tagline: 'Highland bunches, harvest story & bulk orders',
-    imageUrl: null,
-    unitLabel: 'bunch',
-    priceKes: 350,
-    inStock: true,
-  },
-  {
-    slug: 'livestock',
-    section: 'category',
-    title: 'Livestock',
-    tagline: 'Breeding stock, herd updates & inquiries',
-    imageUrl: null,
-    unitLabel: 'head',
-    priceKes: 0,
-    inStock: true,
-  },
-  {
-    slug: 'produce',
-    section: 'category',
-    title: 'Farm Produce',
-    tagline: 'Seasonal crops packed fresh from the ranch',
-    imageUrl: null,
-    unitLabel: 'crate',
-    priceKes: 0,
-    inStock: true,
-  },
-];
+type MerakiOrder = {
+  id: string;
+  orderCode: string;
+  quantity: number;
+  totalKes: number;
+  buyerName: string;
+  buyerContact: string;
+  notes: string | null;
+  status: string;
+  createdAt: string;
+  item: { slug: string; title: string; section: string; unitLabel: string };
+};
 
-const FALLBACK_UTILITIES: MerakiItem[] = [
-  {
-    slug: 'solar-irrigation',
-    section: 'utility',
-    title: 'Solar Pump',
-    tagline: 'Off-grid water lift',
-    imageUrl: null,
-    unitLabel: 'unit',
-    priceKes: 0,
-    inStock: true,
-  },
-  {
-    slug: 'water-storage',
-    section: 'utility',
-    title: 'Water Tanks',
-    tagline: 'Rain & borehole reserve',
-    imageUrl: null,
-    unitLabel: 'tank',
-    priceKes: 0,
-    inStock: true,
-  },
-  {
-    slug: 'compost-bio',
-    section: 'utility',
-    title: 'Bio-Compost',
-    tagline: 'Organic soil input',
-    imageUrl: null,
-    unitLabel: 'bag',
-    priceKes: 0,
-    inStock: true,
-  },
-  {
-    slug: 'cold-chain',
-    section: 'utility',
-    title: 'Cold Crate',
-    tagline: 'Post-harvest cooling',
-    imageUrl: null,
-    unitLabel: 'crate',
-    priceKes: 0,
-    inStock: true,
-  },
-];
+type MerakiMessage = {
+  id: string;
+  senderName: string;
+  senderEmail: string | null;
+  channel: string;
+  body: string;
+  fromAdmin: boolean;
+  createdAt: string;
+};
 
-function mergeItems(
-  dbItems: MerakiItem[],
-  section: 'category' | 'utility',
-  fallbacks: MerakiItem[]
-) {
-  const bySlug = new Map<string, MerakiItem>();
-  for (const fb of fallbacks) bySlug.set(fb.slug, fb);
-  for (const item of dbItems) {
-    if (item.section === section) bySlug.set(item.slug, item);
-  }
-  return Array.from(bySlug.values());
-}
+// Same colours as the Meraki Ranch client pages.
+const ADMIN_COLORS = ['#020617', '#052e22', '#064e3b'];
 
-export default function MerakiRanchPage() {
-  const [scrollY, setScrollY] = useState(0);
-  const [activeSection, setActiveSection] = useState<
-    'about' | 'offerings' | 'investors' | 'catalog'
-  >('about');
+const field =
+  'rounded-xl bg-slate-950/70 border border-white/10 placeholder:text-slate-500 focus:outline-none focus:border-emerald-400 px-3 py-2 text-xs text-white transition';
+
+const panel = 'rounded-2xl bg-black/25 border border-white/10 backdrop-blur-sm';
+
+export default function MerakiRanchAdminPage() {
+  const [tab, setTab] = useState<'catalog' | 'orders' | 'inbox'>('catalog');
   const [items, setItems] = useState<MerakiItem[]>([]);
+  const [orders, setOrders] = useState<MerakiOrder[]>([]);
+  const [messages, setMessages] = useState<MerakiMessage[]>([]);
+  const [statusMsg, setStatusMsg] = useState('');
+
+  // Item editor state
+  const [slug, setSlug] = useState('bananas');
+  const [section, setSection] = useState<'category' | 'utility'>('category');
+  const [title, setTitle] = useState('Ranch Bananas');
+  const [tagline, setTagline] = useState('Sweet highland bunches harvested to order');
+  const [story, setStory] = useState(
+    'Grown on rich volcanic soil at Meraki Ranch, our bananas are pruned, mulched, and harvested at peak maturity for local households and bulk buyers.'
+  );
+  const [imageUrl, setImageUrl] = useState('');
+  const [galleryText, setGalleryText] = useState('');
+  const [unitLabel, setUnitLabel] = useState('bunch');
+  const [priceKes, setPriceKes] = useState('350');
+  const [inStock, setInStock] = useState(true);
+
+  // Admin reply state
+  const [replySlug, setReplySlug] = useState('bananas');
+  const [replyBody, setReplyBody] = useState('');
+
+  const loadAll = async () => {
+    const [itemsRes, ordersRes, msgsRes] = await Promise.all([
+      fetch('/api/meraki/items'),
+      fetch('/api/meraki/orders'),
+      fetch('/api/meraki/messages'),
+    ]);
+    if (itemsRes.ok) {
+      const d = await itemsRes.json();
+      setItems(d.items || []);
+    }
+    if (ordersRes.ok) {
+      const d = await ordersRes.json();
+      setOrders(d.orders || []);
+    }
+    if (msgsRes.ok) {
+      const d = await msgsRes.json();
+      setMessages(d.messages || []);
+    }
+  };
 
   useEffect(() => {
-    const onScroll = () => setScrollY(window.scrollY || 0);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    loadAll();
   }, []);
 
-  useEffect(() => {
-    fetch('/api/meraki/items')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.items) setItems(d.items);
-      })
-      .catch(() => {});
-  }, []);
+  const pickItem = (item: MerakiItem) => {
+    setSlug(item.slug);
+    setSection(item.section === 'utility' ? 'utility' : 'category');
+    setTitle(item.title);
+    setTagline(item.tagline);
+    setStory(item.story);
+    setImageUrl(item.imageUrl || '');
+    setGalleryText((item.galleryUrls || []).join('\n'));
+    setUnitLabel(item.unitLabel);
+    setPriceKes(String(item.priceKes));
+    setInStock(item.inStock);
+    setReplySlug(item.slug);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
-  const categories = mergeItems(items, 'category', FALLBACK_CATEGORIES);
-  const utilities = mergeItems(items, 'utility', FALLBACK_UTILITIES);
+  const handleSaveItem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStatusMsg('Saving item...');
+    const galleryUrls = galleryText
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
 
-  // Subtle rotation/motion tied to scroll position for Sections 2 & 3
-  const sec2RotateDeg = Math.max(-2.5, Math.min(0, -2.5 + scrollY / 180));
-  const sec3RotateDeg = Math.max(0, Math.min(2.5, 2.5 - Math.max(0, scrollY - 450) / 220));
+    const res = await fetch('/api/meraki/items', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        slug,
+        section,
+        title,
+        tagline,
+        story,
+        imageUrl: imageUrl.trim() || null,
+        galleryUrls,
+        unitLabel,
+        priceKes: Number(priceKes) || 0,
+        inStock,
+      }),
+    });
 
-  const jumpToSection = (id: 'about' | 'offerings' | 'investors' | 'catalog') => {
-    setActiveSection(id);
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (res.ok) {
+      setStatusMsg(`Saved "${title}" (/meraki-ranch/${slug}).`);
+      loadAll();
+    } else {
+      setStatusMsg('Could not save item. Check API/DB logs.');
+    }
+  };
+
+  const handleOrderStatus = async (id: string, nextStatus: string) => {
+    const res = await fetch('/api/meraki/orders', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, status: nextStatus }),
+    });
+    if (res.ok) {
+      setStatusMsg(`Order marked ${nextStatus}.`);
+      loadAll();
+    }
+  };
+
+  const handleSendReply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!replyBody.trim()) return;
+    const res = await fetch('/api/meraki/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        slug: replySlug,
+        senderName: 'Meraki Ranch Admin',
+        body: replyBody.trim(),
+        fromAdmin: true,
+      }),
+    });
+    if (res.ok) {
+      setReplyBody('');
+      setStatusMsg('Reply posted to client chat room.');
+      loadAll();
+    } else {
+      const d = await res.json().catch(() => null);
+      setStatusMsg(d?.error || 'Could not post the reply.');
     }
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 px-4 py-7 sm:px-8">
-      <div className="max-w-6xl mx-auto space-y-10">
-        {/* Top Bar & Section Switcher (No Admin Button on Client View) */}
-        <header className="sticky top-3 z-30 rounded-2xl bg-slate-900/90 backdrop-blur border border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/hub"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-slate-200 transition"
+    <div
+      className="min-h-screen text-slate-100 overflow-x-hidden"
+      style={{ backgroundColor: ADMIN_COLORS[0] }}
+    >
+      <SiteHeader
+        initials="MR"
+        nameFirst="Meraki"
+        nameSecond="Admin"
+        accent="emerald"
+        backHref="/admin"
+        backLabel="Back to Admin Hub"
+        cta={{ href: '/meraki-ranch', label: 'View client side' }}
+      />
+
+      <main
+        className="px-4 sm:px-8 py-8"
+        style={{
+          background: `linear-gradient(to bottom, ${ADMIN_COLORS[0]}, ${ADMIN_COLORS[1]}, ${ADMIN_COLORS[2]})`,
+        }}
+      >
+        <div className="max-w-6xl mx-auto space-y-6 page-in">
+          <h1 className="text-2xl sm:text-3xl font-black text-white">
+            Meraki Ranch <span className="text-emerald-400">Admin Console</span>
+          </h1>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <button
+              type="button"
+              onClick={() => setTab('catalog')}
+              className={`p-4 rounded-2xl border text-left cursor-pointer transition ${
+                tab === 'catalog'
+                  ? 'bg-emerald-500/10 border-emerald-400'
+                  : 'bg-black/25 border-white/10 hover:border-white/25'
+              }`}
             >
-              <FaArrowLeft /> Hub
-            </Link>
-            <span className="text-xs font-extrabold text-emerald-400">
-              Meraki Ranch
-            </span>
+              <p className="text-xs font-extrabold uppercase text-emerald-400">Slide 1</p>
+              <p className="text-base font-black">Categories &amp; Utilities ({items.length})</p>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('orders')}
+              className={`p-4 rounded-2xl border text-left cursor-pointer transition ${
+                tab === 'orders'
+                  ? 'bg-emerald-500/10 border-emerald-400'
+                  : 'bg-black/25 border-white/10 hover:border-white/25'
+              }`}
+            >
+              <p className="text-xs font-extrabold uppercase text-amber-400">Slide 2</p>
+              <p className="text-base font-black">Orders ({orders.length})</p>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('inbox')}
+              className={`p-4 rounded-2xl border text-left cursor-pointer transition ${
+                tab === 'inbox'
+                  ? 'bg-emerald-500/10 border-emerald-400'
+                  : 'bg-black/25 border-white/10 hover:border-white/25'
+              }`}
+            >
+              <p className="text-xs font-extrabold uppercase text-sky-400">Slide 3</p>
+              <p className="text-base font-black">Chat &amp; Email Inbox ({messages.length})</p>
+            </button>
           </div>
 
-          <nav className="flex flex-wrap items-center gap-1.5 text-xs">
-            {(
-              [
-                { id: 'about', label: '1. About' },
-                { id: 'offerings', label: '2. What We Deal With' },
-                { id: 'investors', label: '3. Calling for Investors' },
-                { id: 'catalog', label: '4. Categories & Utilities' },
-              ] as const
-            ).map((nav) => (
-              <button
-                key={nav.id}
-                type="button"
-                onClick={() => jumpToSection(nav.id)}
-                className={`px-3 py-1.5 rounded-xl font-bold border transition cursor-pointer ${
-                  activeSection === nav.id
-                    ? 'bg-emerald-400 text-slate-950 border-emerald-300'
-                    : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
-                }`}
-              >
-                {nav.label}
-              </button>
-            ))}
-          </nav>
-        </header>
-
-        {/* Section 1: About Meraki Ranch (Background Image with Low Opacity) */}
-        <div className="transition-transform duration-500 ease-out">
-          <MerakiAboutSection />
-        </div>
-
-        {/* Section 2: What We Deal With (Scroll-Animated Display) */}
-        <div
-          style={{
-            transform: `perspective(1200px) rotateX(${sec2RotateDeg.toFixed(2)}deg)`,
-          }}
-          className="transition-transform duration-300 ease-out"
-        >
-          <MerakiOfferingsSection />
-        </div>
-
-        {/* Section 3: Calling for Investors (Scroll-Animated Display) */}
-        <div
-          style={{
-            transform: `perspective(1200px) rotateX(${(-sec3RotateDeg).toFixed(2)}deg)`,
-          }}
-          className="transition-transform duration-300 ease-out"
-        >
-          <MerakiInvestorsSection />
-        </div>
-
-        {/* Section 4: Clickable Ranch Categories & Circular Utilities */}
-        <section id="catalog" className="scroll-mt-24 space-y-8 pt-2">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-extrabold uppercase tracking-wider text-emerald-400">
-                Ranch Categories &mdash; Stories, Orders &amp; Chat
-              </h2>
-              <span className="text-xs text-slate-400">{categories.length} active</span>
+          {statusMsg && (
+            <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-4 py-2.5 text-xs text-emerald-200">
+              {statusMsg}
             </div>
+          )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {categories.map((cat) => (
-                <Link
-                  key={cat.slug}
-                  href={`/meraki-ranch/${cat.slug}`}
-                  className="group rounded-2xl bg-slate-900 border border-slate-800 hover:border-emerald-400 overflow-hidden transition flex flex-col"
-                >
-                  <div className="h-40 bg-slate-950 relative overflow-hidden flex items-center justify-center">
-                    {cat.imageUrl ? (
-                      <img
-                        src={cat.imageUrl}
-                        alt={cat.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                      />
-                    ) : (
-                      <span className="text-3xl font-black text-emerald-500/40">
-                        {cat.title.slice(0, 2).toUpperCase()}
-                      </span>
-                    )}
-                  </div>
-                  <div className="p-4 flex-1 flex flex-col justify-between gap-2">
-                    <div>
-                      <h3 className="text-lg font-extrabold text-white group-hover:text-emerald-300 transition">
-                        {cat.title}
-                      </h3>
-                      <p className="text-xs text-slate-400 mt-0.5">{cat.tagline}</p>
-                    </div>
-                    <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-800/80">
-                      <span className="text-emerald-400 font-bold">
-                        {cat.priceKes > 0 ? `KES ${cat.priceKes}/${cat.unitLabel}` : 'Open Story & Chat'}
-                      </span>
-                      <span className="text-slate-300 font-bold">Explore &rarr;</span>
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-extrabold uppercase tracking-wider text-teal-300">
-                Circular Utilities
-              </h2>
-              <span className="text-xs text-slate-400">Tap toggle to inspect</span>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-5">
-              {utilities.map((util) => (
-                <Link
-                  key={util.slug}
-                  href={`/meraki-ranch/${util.slug}`}
-                  className="group rounded-2xl bg-slate-900/80 border border-slate-800 hover:border-teal-400 p-4 flex flex-col items-center text-center gap-3 transition"
-                >
-                  <div className="w-24 h-24 rounded-full border-2 border-emerald-400/50 group-hover:border-teal-300 bg-slate-950 overflow-hidden flex items-center justify-center transition">
-                    {util.imageUrl ? (
-                      <img
-                        src={util.imageUrl}
-                        alt={util.title}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <span className="text-xs font-black text-emerald-300">
-                        {util.title.split(' ')[0]}
-                      </span>
-                    )}
-                  </div>
-
-                  <div>
-                    <p className="text-sm font-extrabold text-white">{util.title}</p>
-                    <p className="text-[11px] text-slate-400">{util.tagline}</p>
-                  </div>
-
-                  <span
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border ${
-                      util.inStock
-                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
-                        : 'bg-slate-800 text-slate-400 border-slate-700'
-                    }`}
+          {tab === 'catalog' && (
+            <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+              <form onSubmit={handleSaveItem} className={`lg:col-span-3 ${panel} p-5 space-y-3`}>
+                <h2 className="text-sm font-extrabold uppercase text-emerald-400">
+                  Category / Circular Utility Editor
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input
+                    required
+                    value={slug}
+                    onChange={(e) => setSlug(e.target.value)}
+                    placeholder="slug (e.g. bananas)"
+                    className={field}
+                  />
+                  <select
+                    value={section}
+                    onChange={(e) => setSection(e.target.value as 'category' | 'utility')}
+                    className={field}
                   >
-                    <span
-                      className={`w-2 h-2 rounded-full ${
-                        util.inStock ? 'bg-emerald-400' : 'bg-slate-500'
-                      }`}
+                    <option value="category">Section 1: Category</option>
+                    <option value="utility">Section 2: Circular Utility</option>
+                  </select>
+                  <input
+                    required
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="Title"
+                    className={field}
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input
+                    value={priceKes}
+                    onChange={(e) => setPriceKes(e.target.value)}
+                    placeholder="Price (KES)"
+                    className={field}
+                  />
+                  <input
+                    value={unitLabel}
+                    onChange={(e) => setUnitLabel(e.target.value)}
+                    placeholder="Unit (bunch, kg, tank)"
+                    className={field}
+                  />
+                  <label className={`flex items-center gap-2 ${field}`}>
+                    <input
+                      type="checkbox"
+                      checked={inStock}
+                      onChange={(e) => setInStock(e.target.checked)}
                     />
-                    {util.inStock ? 'Toggle ON' : 'Standby'}
-                  </span>
-                </Link>
-              ))}
+                    Available / Toggle On
+                  </label>
+                </div>
+                <input
+                  value={tagline}
+                  onChange={(e) => setTagline(e.target.value)}
+                  placeholder="Short tagline"
+                  className={`w-full ${field}`}
+                />
+                <input
+                  value={imageUrl}
+                  onChange={(e) => setImageUrl(e.target.value)}
+                  placeholder="Cover Image URL (https://...)"
+                  className={`w-full ${field}`}
+                />
+                <textarea
+                  rows={2}
+                  value={galleryText}
+                  onChange={(e) => setGalleryText(e.target.value)}
+                  placeholder="Extra gallery image URLs (one per line)"
+                  className={`w-full ${field}`}
+                />
+                <textarea
+                  rows={4}
+                  value={story}
+                  onChange={(e) => setStory(e.target.value)}
+                  placeholder="Story / details shown on /meraki-ranch/[slug]"
+                  className={`w-full ${field}`}
+                />
+                <button
+                  type="submit"
+                  className="w-full rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 py-2.5 text-xs font-extrabold cursor-pointer transition"
+                >
+                  Save Item &amp; Imagery
+                </button>
+              </form>
+
+              <div className={`lg:col-span-2 ${panel} p-5 space-y-2.5`}>
+                <h2 className="text-sm font-extrabold uppercase text-slate-300">Saved Items</h2>
+                {items.length === 0 && (
+                  <p className="text-xs text-white/60">
+                    Nothing saved yet. Fill in the editor and press Save.
+                  </p>
+                )}
+                {items.map((it) => (
+                  <div
+                    key={it.id}
+                    className="rounded-xl bg-slate-950/60 border border-white/10 p-3 flex items-center justify-between gap-2"
+                  >
+                    <div>
+                      <p className="text-sm font-bold">{it.title}</p>
+                      <p className="text-[11px] text-white/60">
+                        {it.section} &bull; KES {it.priceKes}/{it.unitLabel}
+                      </p>
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => pickItem(it)}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 text-[11px] font-bold cursor-pointer"
+                      >
+                        Edit
+                      </button>
+                      <Link
+                        href={`/meraki-ranch/${it.slug}`}
+                        className="px-2.5 py-1 rounded-lg bg-white/10 text-slate-200 text-[11px] font-bold"
+                      >
+                        Open
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        </section>
-      </div>
+          )}
+
+          {tab === 'orders' && (
+            <div className={`${panel} p-5 space-y-3`}>
+              {orders.length === 0 ? (
+                <p className="text-xs text-white/60">No Meraki orders yet.</p>
+              ) : (
+                orders.map((o) => (
+                  <div
+                    key={o.id}
+                    className="rounded-xl bg-slate-950/60 border border-white/10 p-4 flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div>
+                      <p className="text-sm font-bold">
+                        {o.orderCode} &mdash; {o.item.title} x{o.quantity} (KES {o.totalKes})
+                      </p>
+                      <p className="text-xs text-white/60">
+                        {o.buyerName} ({o.buyerContact}) {o.notes ? `• ${o.notes}` : ''}
+                      </p>
+                    </div>
+                    <div className="flex gap-2">
+                      {['PENDING', 'CONFIRMED', 'DELIVERED'].map((st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => handleOrderStatus(o.id, st)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition ${
+                            o.status === st
+                              ? 'bg-emerald-400 text-slate-950'
+                              : 'bg-white/10 text-slate-300 hover:bg-white/15'
+                          }`}
+                        >
+                          {st}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {tab === 'inbox' && (
+            <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+              <div className={`lg:col-span-3 ${panel} p-5 space-y-2.5`}>
+                {messages.length === 0 ? (
+                  <p className="text-xs text-white/60">No client messages yet.</p>
+                ) : (
+                  messages.map((m) => (
+                    <div
+                      key={m.id}
+                      className={`rounded-xl p-3 border text-xs ${
+                        m.fromAdmin
+                          ? 'bg-emerald-500/10 border-emerald-500/30'
+                          : 'bg-slate-950/60 border-white/10'
+                      }`}
+                    >
+                      <div className="flex justify-between text-[11px] text-white/60 mb-1">
+                        <span className="font-bold text-slate-100">{m.senderName}</span>
+                        <span>
+                          {m.channel}
+                          {m.senderEmail ? ` • ${m.senderEmail}` : ''}
+                        </span>
+                      </div>
+                      <p className="text-white/85">{m.body}</p>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <form onSubmit={handleSendReply} className={`lg:col-span-2 ${panel} p-5 space-y-3`}>
+                <h2 className="text-sm font-extrabold uppercase text-sky-400">Reply to Client</h2>
+                <input
+                  value={replySlug}
+                  onChange={(e) => setReplySlug(e.target.value)}
+                  placeholder="Topic slug (e.g. bananas)"
+                  className={`w-full ${field}`}
+                />
+                <textarea
+                  rows={4}
+                  value={replyBody}
+                  onChange={(e) => setReplyBody(e.target.value)}
+                  placeholder="Write reply to appear in client chat room..."
+                  className={`w-full ${field}`}
+                />
+                <button
+                  type="submit"
+                  className="w-full rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 py-2 text-xs font-extrabold cursor-pointer transition"
+                >
+                  Send Reply
+                </button>
+              </form>
+            </div>
+          )}
+        </div>
+      </main>
+
+      <SiteFooter name="Meraki Ranch Admin" background={ADMIN_COLORS[2]} />
     </div>
   );
 }

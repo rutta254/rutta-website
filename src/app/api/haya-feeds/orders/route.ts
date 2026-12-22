@@ -3,18 +3,12 @@ import crypto from 'crypto';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { getIsAdmin } from '@/lib/isAdmin';
 import { notifyFeedOrder } from '@/lib/notify-feed';
 
-const STATUSES = ['PENDING', 'CONFIRMED', 'DELIVERED', 'CANCELLED'];
+export const dynamic = 'force-dynamic';
 
-async function isAdminRequest() {
-  const session = await getServerSession(authOptions);
-  const role = (session?.user as { role?: string } | undefined)?.role;
-  const email = session?.user?.email?.trim().toLowerCase();
-  return Boolean(
-    session && (role === 'ADMIN' || email === 'the_subsaharan@proton.me')
-  );
-}
+const STATUSES = ['PENDING', 'CONFIRMED', 'DELIVERED', 'CANCELLED'];
 
 function clean(value: unknown, max: number): string | null {
   if (typeof value !== 'string') return null;
@@ -22,9 +16,11 @@ function clean(value: unknown, max: number): string | null {
   return trimmed === '' ? null : trimmed;
 }
 
+// Admin only: the order list contains customers' names and contact details.
 export async function GET() {
   try {
-    if (!(await isAdminRequest())) {
+    const { isAdmin } = await getIsAdmin();
+    if (!isAdmin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -39,6 +35,7 @@ export async function GET() {
   }
 }
 
+// Public: anyone can place an order.
 export async function POST(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
@@ -102,35 +99,51 @@ export async function POST(req: NextRequest) {
     }));
 
     const totalPrice = lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
-    const orderCode = `HF-${crypto.randomInt(100000, 1000000)}`;
 
-    const order = await prisma.feedOrder.create({
-      data: {
-        orderCode,
-        userId: session?.user?.id ?? null,
-        buyerName,
-        buyerContact,
-        deliveryArea,
-        notes,
-        totalPrice,
-        items: { create: lines },
-      },
-      include: { items: true },
-    });
+    // Try a few times in case a random order code is already taken.
+    let order = null;
+    for (let attempt = 0; attempt < 5 && !order; attempt++) {
+      const orderCode = `HF-${crypto.randomInt(100000, 1000000)}`;
+      const taken = await prisma.feedOrder.findUnique({ where: { orderCode } });
+      if (taken) continue;
 
-    await notifyFeedOrder({
-      orderCode: order.orderCode,
-      buyerName: order.buyerName,
-      buyerContact: order.buyerContact,
-      deliveryArea: order.deliveryArea,
-      notes: order.notes,
-      totalPrice: order.totalPrice,
-      items: order.items.map((i) => ({
-        productName: i.productName,
-        quantity: i.quantity,
-        unitPrice: i.unitPrice,
-      })),
-    });
+      order = await prisma.feedOrder.create({
+        data: {
+          orderCode,
+          userId: session?.user?.id ?? null,
+          buyerName,
+          buyerContact,
+          deliveryArea,
+          notes,
+          totalPrice,
+          items: { create: lines },
+        },
+        include: { items: true },
+      });
+    }
+
+    if (!order) {
+      return NextResponse.json({ error: 'Failed to place order' }, { status: 500 });
+    }
+
+    // The order is already saved. A failed email must not turn into an error for the customer.
+    try {
+      await notifyFeedOrder({
+        orderCode: order.orderCode,
+        buyerName: order.buyerName,
+        buyerContact: order.buyerContact,
+        deliveryArea: order.deliveryArea,
+        notes: order.notes,
+        totalPrice: order.totalPrice,
+        items: order.items.map((i) => ({
+          productName: i.productName,
+          quantity: i.quantity,
+          unitPrice: i.unitPrice,
+        })),
+      });
+    } catch (mailError) {
+      console.error('Feed order email failed (order was saved):', mailError);
+    }
 
     return NextResponse.json(
       { order: { orderCode: order.orderCode, totalPrice: order.totalPrice } },
@@ -142,9 +155,11 @@ export async function POST(req: NextRequest) {
   }
 }
 
+// Admin only: change an order's status.
 export async function PATCH(req: NextRequest) {
   try {
-    if (!(await isAdminRequest())) {
+    const { isAdmin } = await getIsAdmin();
+    if (!isAdmin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 

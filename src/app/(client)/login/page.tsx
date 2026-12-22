@@ -1,22 +1,33 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 import { FcGoogle } from 'react-icons/fc';
 import { FaGithub, FaXTwitter, FaDiscord, FaLinkedin } from 'react-icons/fa6';
-
-export const dynamic = 'force-dynamic';
+import SiteHeader from '@/components/SiteHeader';
+import SiteFooter from '@/components/SiteFooter';
 
 const ADMIN_EMAIL = 'the_subsaharan@proton.me';
 
+// Same colours as the home page, so moving between them feels continuous.
+const LOGIN_COLORS = ['#020617', '#06182b', '#0a2540'];
+
 const inputClass =
-  'w-full px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-cyan-500 transition text-sm';
+  'w-full px-4 py-3 bg-slate-950/80 border border-white/10 rounded-xl text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-400 transition text-sm';
 
 const labelClass =
-  'block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2';
+  'block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2';
 
-function PasswordSignInForm() {
+// Only allow redirects inside this site (blocks links like //evil.com).
+function safeNext(value: string | null): string | null {
+  if (!value) return null;
+  if (!value.startsWith('/') || value.startsWith('//')) return null;
+  return value;
+}
+
+function PasswordSignInForm({ next }: { next: string | null }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -28,8 +39,9 @@ function PasswordSignInForm() {
     setError(null);
 
     try {
+      const cleanEmail = email.trim().toLowerCase();
       const res = await signIn('credentials', {
-        email: email.trim().toLowerCase(),
+        email: cleanEmail,
         password,
         redirect: false,
       });
@@ -38,7 +50,8 @@ function PasswordSignInForm() {
         setError('Incorrect email or password.');
         setLoading(false);
       } else {
-        window.location.href = '/hub';
+        const fallback = cleanEmail === ADMIN_EMAIL ? '/admin' : '/hub';
+        window.location.href = next ?? fallback;
       }
     } catch {
       setError('Something went wrong. Please try again.');
@@ -70,7 +83,7 @@ function PasswordSignInForm() {
       <button
         type="submit"
         disabled={loading}
-        className="w-full py-3.5 bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm rounded-xl transition disabled:opacity-60"
+        className="w-full py-3.5 bg-white/10 hover:bg-white/15 border border-white/10 text-white font-bold text-sm rounded-xl transition disabled:opacity-60"
       >
         {loading ? 'Signing in...' : 'Sign in with password'}
       </button>
@@ -78,7 +91,7 @@ function PasswordSignInForm() {
       <div className="text-center">
         <Link
           href="/forgot-password"
-          className="text-xs text-slate-500 hover:text-cyan-400 transition"
+          className="text-xs text-slate-400 hover:text-cyan-300 transition"
         >
           Forgot password?
         </Link>
@@ -87,7 +100,7 @@ function PasswordSignInForm() {
   );
 }
 
-function EmailLinkForm() {
+function EmailLinkForm({ next }: { next: string | null }) {
   const [email, setEmail] = useState('');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [isError, setIsError] = useState(false);
@@ -105,7 +118,7 @@ function EmailLinkForm() {
 
       const result = await signIn('email', {
         email: trimmedEmail,
-        callbackUrl: isAdmin ? '/admin' : '/hub',
+        callbackUrl: next ?? (isAdmin ? '/admin' : '/hub'),
         redirect: false,
       });
 
@@ -145,7 +158,7 @@ function EmailLinkForm() {
       <button
         type="submit"
         disabled={loading}
-        className="w-full py-3.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm rounded-xl transition shadow-lg shadow-cyan-500/20 disabled:opacity-60"
+        className="w-full py-3.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-sm rounded-xl transition shadow-lg shadow-cyan-500/20 disabled:opacity-60"
       >
         {loading ? 'Sending Magic Link...' : 'Send Magic Sign-In Link'}
       </button>
@@ -171,19 +184,19 @@ const providers: {
     id: 'google',
     label: 'Google',
     icon: <FcGoogle className="text-xl" />,
-    color: 'hover:border-slate-500',
+    color: 'hover:border-slate-400',
   },
   {
     id: 'github',
     label: 'GitHub',
     icon: <FaGithub className="text-xl text-white" />,
-    color: 'hover:border-slate-500',
+    color: 'hover:border-slate-400',
   },
   {
     id: 'twitter',
     label: 'X',
     icon: <FaXTwitter className="text-xl text-white" />,
-    color: 'hover:border-white/40',
+    color: 'hover:border-white/50',
   },
   {
     id: 'linkedin',
@@ -202,54 +215,91 @@ const providers: {
 function Divider({ text }: { text: string }) {
   return (
     <div className="flex items-center">
-      <div className="flex-grow border-t border-slate-800" />
-      <span className="px-3 text-xs text-slate-500 uppercase tracking-widest">{text}</span>
-      <div className="flex-grow border-t border-slate-800" />
+      <div className="flex-grow border-t border-white/10" />
+      <span className="px-3 text-xs text-slate-400 uppercase tracking-widest">{text}</span>
+      <div className="flex-grow border-t border-white/10" />
+    </div>
+  );
+}
+
+function LoginContent() {
+  const searchParams = useSearchParams();
+  const next = safeNext(searchParams.get('next'));
+
+  const handleSocialLogin = async (provider: Provider) => {
+    await signIn(provider, { callbackUrl: next ?? '/hub' });
+  };
+
+  return (
+    <div
+      className="min-h-screen flex flex-col text-slate-50 overflow-x-hidden"
+      style={{ backgroundColor: LOGIN_COLORS[0] }}
+    >
+      <SiteHeader
+        initials="RG"
+        nameFirst="Rutta"
+        nameSecond="Group"
+        accent="cyan"
+        backHref="/"
+        backLabel="Back to Home"
+      />
+
+      <main
+        className="flex-1 flex items-center justify-center px-6 py-12"
+        style={{
+          background: `linear-gradient(to bottom, ${LOGIN_COLORS[0]}, ${LOGIN_COLORS[1]}, ${LOGIN_COLORS[2]})`,
+        }}
+      >
+        <div className="w-full max-w-md space-y-6">
+          <div className="text-center space-y-2">
+            <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white">
+              Login{' '}
+              <span className="bg-gradient-to-r from-cyan-400 via-sky-300 to-emerald-300 bg-clip-text text-transparent">
+                / Register
+              </span>
+            </h1>
+            <p className="text-sm text-white/70">
+              Sign in to your account, or create one in a few seconds.
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-black/25 border border-white/10 backdrop-blur-sm p-6 sm:p-8 space-y-6 shadow-2xl">
+            <PasswordSignInForm next={next} />
+
+            <Divider text="or" />
+
+            <EmailLinkForm next={next} />
+
+            <Divider text="Sign in with" />
+
+            <div className="grid grid-cols-5 gap-2">
+              {providers.map(({ id, label, icon, color }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => handleSocialLogin(id)}
+                  title={`Sign in with ${label}`}
+                  className={`flex flex-col items-center justify-center gap-1.5 py-3 px-1 bg-slate-950/60 hover:bg-white/10 border border-white/10 ${color} rounded-xl transition`}
+                >
+                  {icon}
+                  <span className="text-[9px] font-semibold text-slate-300">{label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <SiteFooter name="Rutta Group" background={LOGIN_COLORS[2]} />
     </div>
   );
 }
 
 export default function ClientLoginPage() {
-  const handleSocialLogin = async (provider: Provider) => {
-    await signIn(provider, { callbackUrl: '/hub' });
-  };
-
+  // useSearchParams must sit inside a Suspense boundary in the Next.js app router.
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-center items-center p-6">
-      <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-2xl space-y-6">
-        <h1 className="text-2xl font-black tracking-wider text-cyan-400 text-center">
-          RUTTA GROUP
-        </h1>
-
-        <PasswordSignInForm />
-
-        <Divider text="or" />
-
-        <EmailLinkForm />
-
-        <Divider text="Sign in with" />
-
-        <div className="grid grid-cols-5 gap-2">
-          {providers.map(({ id, label, icon, color }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => handleSocialLogin(id)}
-              title={`Sign in with ${label}`}
-              className={`flex flex-col items-center justify-center gap-1.5 py-3 px-1 bg-slate-950 hover:bg-slate-800 border border-slate-800 ${color} rounded-xl transition`}
-            >
-              {icon}
-              <span className="text-[9px] font-semibold text-slate-400">{label}</span>
-            </button>
-          ))}
-        </div>
-
-        <div className="text-center text-xs text-slate-400 pt-2">
-          <Link href="/" className="text-slate-500 hover:text-slate-300 transition">
-            &larr; Return to Rutta Group Gateway
-          </Link>
-        </div>
-      </div>
-    </div>
+    <Suspense fallback={<div className="min-h-screen bg-slate-950" />}>
+      <LoginContent />
+    </Suspense>
   );
 }

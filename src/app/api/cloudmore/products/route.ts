@@ -1,15 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { getIsAdmin } from '@/lib/isAdmin';
 
-async function isAdminRequest() {
-  const session = await getServerSession(authOptions);
-  const role = (session?.user as { role?: string } | undefined)?.role;
-  const email = session?.user?.email?.trim().toLowerCase();
-  return Boolean(
-    session && (role === 'ADMIN' || email === 'the_subsaharan@proton.me')
-  );
+export const dynamic = 'force-dynamic';
+
+const MAX_PRICE = 10_000_000;
+const MAX_STOCK = 100_000;
+const MAX_IMAGE_CHARS = 3_000_000;
+const MAX_IMAGES = 8;
+
+function clean(value: unknown, max: number): string {
+  return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+
+// Accept only https links or uploaded pictures; anything else is dropped.
+function cleanImageUrl(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const url = value.trim();
+  if (!url || url.length > MAX_IMAGE_CHARS) return '';
+  if (url.startsWith('https://') || url.startsWith('data:image/')) return url;
+  return '';
+}
+
+function wholeNumber(value: unknown): number | null {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.round(n) : null;
 }
 
 function normalizeImageGallery(
@@ -17,35 +32,23 @@ function normalizeImageGallery(
   rawImageUrl: unknown
 ): { imageUrl: string; imageUrls: string[] } {
   const arrayUrls = Array.isArray(rawImageUrls)
-    ? rawImageUrls
-        .filter((u): u is string => typeof u === 'string')
-        .map((u) => u.trim())
-        .filter(Boolean)
+    ? rawImageUrls.map(cleanImageUrl).filter(Boolean)
     : [];
 
-  const singleUrl =
-    typeof rawImageUrl === 'string' && rawImageUrl.trim()
-      ? rawImageUrl.trim()
-      : '';
+  const singleUrl = cleanImageUrl(rawImageUrl);
 
-  const merged = Array.from(
-    new Set([
-      ...arrayUrls,
-      ...(singleUrl ? [singleUrl] : []),
-    ])
-  );
+  const merged = Array.from(new Set([...arrayUrls, ...(singleUrl ? [singleUrl] : [])]));
 
   const primary = singleUrl || merged[0] || '';
-  const orderedGallery = primary
-    ? Array.from(new Set([primary, ...merged]))
-    : merged;
+  const orderedGallery = primary ? Array.from(new Set([primary, ...merged])) : merged;
 
   return {
     imageUrl: primary,
-    imageUrls: orderedGallery,
+    imageUrls: orderedGallery.slice(0, MAX_IMAGES),
   };
 }
 
+// Public: everyone can see the store.
 export async function GET() {
   try {
     const products = await prisma.cloudMoreProduct.findMany({
@@ -58,28 +61,28 @@ export async function GET() {
   }
 }
 
+// Admin only: add a product.
 export async function POST(req: NextRequest) {
-  if (!(await isAdminRequest())) {
+  const { isAdmin } = await getIsAdmin();
+  if (!isAdmin) {
     return NextResponse.json({ error: 'Unauthorized: Admin access required' }, { status: 401 });
   }
 
   try {
     const body = await req.json();
-    const title = String(body.title ?? '').trim();
-    const price = Number(body.price);
-    const category = String(body.category ?? 'Apparel').trim();
-    const subCategory = body.subCategory ? String(body.subCategory).trim() : null;
-    const sortOrder =
-      body.sortOrder !== undefined && !Number.isNaN(Number(body.sortOrder))
-        ? Math.max(0, Math.floor(Number(body.sortOrder)))
-        : 0;
-    const description = String(body.description ?? '').trim();
+    const title = clean(body.title, 150);
+    const price = wholeNumber(body.price);
+    const category = clean(body.category, 60) || 'Apparel';
+    const subCategory = clean(body.subCategory, 60) || null;
+    const sortOrderInput = wholeNumber(body.sortOrder);
+    const sortOrder = sortOrderInput === null ? 0 : Math.min(100000, Math.max(0, sortOrderInput));
+    const description = clean(body.description, 3000);
     const { imageUrl, imageUrls } = normalizeImageGallery(body.imageUrls, body.imageUrl);
-    const rawStock = body.itemsRemaining ?? body.stock ?? 0;
-    const itemsRemaining = Math.max(0, Number(rawStock));
-    const minOrder = body.minOrder ? String(body.minOrder).trim() : '1 pc';
+    const stockInput = wholeNumber(body.itemsRemaining ?? body.stock ?? 0);
+    const itemsRemaining = Math.min(MAX_STOCK, Math.max(0, stockInput ?? 0));
+    const minOrder = clean(body.minOrder, 40) || '1 pc';
 
-    if (!title || Number.isNaN(price) || price <= 0 || !description) {
+    if (!title || price === null || price <= 0 || price > MAX_PRICE || !description) {
       return NextResponse.json(
         { error: 'Title, valid price, and description are required' },
         { status: 400 }
@@ -108,8 +111,10 @@ export async function POST(req: NextRequest) {
   }
 }
 
+// Admin only: edit a product.
 export async function PATCH(req: NextRequest) {
-  if (!(await isAdminRequest())) {
+  const { isAdmin } = await getIsAdmin();
+  if (!isAdmin) {
     return NextResponse.json({ error: 'Unauthorized: Admin access required' }, { status: 401 });
   }
 
@@ -133,34 +138,43 @@ export async function PATCH(req: NextRequest) {
       minOrder?: string;
     } = {};
 
-    if (typeof body.title === 'string' && body.title.trim()) data.title = body.title.trim();
-    if (body.price !== undefined && !Number.isNaN(Number(body.price)) && Number(body.price) > 0) {
-      data.price = Number(body.price);
+    const title = clean(body.title, 150);
+    if (title) data.title = title;
+
+    if (body.price !== undefined) {
+      const price = wholeNumber(body.price);
+      if (price !== null && price > 0 && price <= MAX_PRICE) data.price = price;
     }
-    if (typeof body.category === 'string' && body.category.trim()) {
-      data.category = body.category.trim();
-    }
+
+    const category = clean(body.category, 60);
+    if (category) data.category = category;
+
     if (body.subCategory !== undefined) {
-      data.subCategory = body.subCategory ? String(body.subCategory).trim() : null;
+      data.subCategory = clean(body.subCategory, 60) || null;
     }
-    if (body.sortOrder !== undefined && !Number.isNaN(Number(body.sortOrder))) {
-      data.sortOrder = Math.max(0, Math.floor(Number(body.sortOrder)));
+
+    if (body.sortOrder !== undefined) {
+      const order = wholeNumber(body.sortOrder);
+      if (order !== null) data.sortOrder = Math.min(100000, Math.max(0, order));
     }
-    if (typeof body.description === 'string' && body.description.trim()) {
-      data.description = body.description.trim();
-    }
+
+    const description = clean(body.description, 3000);
+    if (description) data.description = description;
+
     if (body.imageUrls !== undefined || typeof body.imageUrl === 'string') {
       const normalized = normalizeImageGallery(body.imageUrls, body.imageUrl);
       data.imageUrl = normalized.imageUrl;
       data.imageUrls = normalized.imageUrls;
     }
+
     const stockInput = body.itemsRemaining ?? body.stock;
-    if (stockInput !== undefined && !Number.isNaN(Number(stockInput))) {
-      data.itemsRemaining = Math.max(0, Number(stockInput));
+    if (stockInput !== undefined) {
+      const stock = wholeNumber(stockInput);
+      if (stock !== null) data.itemsRemaining = Math.min(MAX_STOCK, Math.max(0, stock));
     }
-    if (typeof body.minOrder === 'string' && body.minOrder.trim()) {
-      data.minOrder = body.minOrder.trim();
-    }
+
+    const minOrder = clean(body.minOrder, 40);
+    if (minOrder) data.minOrder = minOrder;
 
     const product = await prisma.cloudMoreProduct.update({
       where: { id },
@@ -174,8 +188,10 @@ export async function PATCH(req: NextRequest) {
   }
 }
 
+// Admin only: delete a product (only if it has no orders).
 export async function DELETE(req: NextRequest) {
-  if (!(await isAdminRequest())) {
+  const { isAdmin } = await getIsAdmin();
+  if (!isAdmin) {
     return NextResponse.json({ error: 'Unauthorized: Admin access required' }, { status: 401 });
   }
 
@@ -183,6 +199,17 @@ export async function DELETE(req: NextRequest) {
     const id = req.nextUrl.searchParams.get('id')?.trim();
     if (!id) {
       return NextResponse.json({ error: 'Product ID is required' }, { status: 400 });
+    }
+
+    // Deleting a product would also delete its orders, so refuse and explain.
+    const orderCount = await prisma.cloudMoreOrder.count({ where: { productId: id } });
+    if (orderCount > 0) {
+      return NextResponse.json(
+        {
+          error: `This product has ${orderCount} order(s). Deleting it would erase them. Set its stock to 0 instead.`,
+        },
+        { status: 409 }
+      );
     }
 
     await prisma.cloudMoreProduct.delete({ where: { id } });

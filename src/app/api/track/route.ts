@@ -5,11 +5,72 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 
+export const dynamic = 'force-dynamic';
+
+// Only these parts of the site are counted. Add a new section's first path segment here
+// when you create one (for example 'art4u').
+const TRACKED_SECTIONS = new Set([
+  '', // home page
+  'hub',
+  'login',
+  'onboarding',
+  'settings',
+  'forgot-password',
+  'reset-password',
+  'haya-feeds',
+  'haya-structures',
+  'meraki-ranch',
+  'cloudmore-collections',
+  'cloudmo',
+  'mr-universe',
+  'metaverse',
+]);
+
+const VISITOR_ID = /^[a-f0-9-]{36}$/i;
+
+// Best-effort limit per IP address: 60 requests a minute.
+const WINDOW_MS = 60 * 1000;
+const MAX_PER_WINDOW = 60;
+const hits = new Map<string, { count: number; resetAt: number }>();
+
+function tooMany(ip: string) {
+  const now = Date.now();
+
+  if (hits.size > 5000) {
+    for (const [key, entry] of hits) if (entry.resetAt < now) hits.delete(key);
+  }
+
+  const entry = hits.get(ip);
+  if (!entry || entry.resetAt < now) {
+    hits.set(ip, { count: 1, resetAt: now + WINDOW_MS });
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > MAX_PER_WINDOW;
+}
+
+// Keep only the path: no query string, no #fragment, no tokens.
+function cleanPath(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const path = value.split('?')[0].split('#')[0].slice(0, 100);
+  if (!/^\/[a-zA-Z0-9\-_/]*$/.test(path)) return null;
+
+  const first = path.split('/')[1] ?? '';
+  if (!TRACKED_SECTIONS.has(first)) return null;
+
+  return path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path;
+}
+
 export async function POST(req: Request) {
   try {
+    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+    if (tooMany(ip)) {
+      return NextResponse.json({ ok: true });
+    }
+
     const body = await req.json().catch(() => ({}));
     const type = body?.type === 'ping' ? 'ping' : 'view';
-    const path = typeof body?.path === 'string' ? body.path.slice(0, 200) : '';
+    const path = cleanPath(body?.path);
 
     const session = await getServerSession(authOptions);
 
@@ -21,7 +82,7 @@ export async function POST(req: Request) {
     const cookieStore = await cookies();
     let visitorId = cookieStore.get('rg_vid')?.value;
     let isNew = false;
-    if (!visitorId || visitorId.length > 64) {
+    if (!visitorId || !VISITOR_ID.test(visitorId)) {
       visitorId = crypto.randomUUID();
       isNew = true;
     }
@@ -40,12 +101,7 @@ export async function POST(req: Request) {
       });
     }
 
-    if (
-      type === 'view' &&
-      path.startsWith('/') &&
-      !path.startsWith('/api') &&
-      !path.startsWith('/admin')
-    ) {
+    if (type === 'view' && path) {
       // Ignore a repeat of the same page by the same visitor within 10 seconds
       const recent = await prisma.pageView.findFirst({
         where: {

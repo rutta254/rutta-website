@@ -19,17 +19,60 @@ function formatTime(sec: number): string {
     : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+function getYouTubeEmbedUrl(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname.includes('youtu.be')) {
+      const id = parsed.pathname.slice(1);
+      return id ? `https://www.youtube.com/embed/${id}?autoplay=1` : null;
+    }
+    if (parsed.hostname.includes('youtube.com')) {
+      const id = parsed.searchParams.get('v');
+      return id ? `https://www.youtube.com/embed/${id}?autoplay=1` : null;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export default function CloudMoStreamer() {
   const searchParams = useSearchParams();
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
-  const [movies] = useState<CloudMoMovie[]>(INITIAL_CLOUDMO_MOVIES);
+  const [movies, setMovies] = useState<CloudMoMovie[]>(INITIAL_CLOUDMO_MOVIES);
   const [selectedSlug, setSelectedSlug] = useState<string>(INITIAL_CLOUDMO_MOVIES[0].slug);
+  const [playerMode, setPlayerMode] = useState<'movie' | 'trailer'>('movie');
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMode, setFilterMode] = useState<'all' | 'saved' | 'continue'>('all');
   const [progressMap, setProgressMap] = useState<ProgressMap>({});
   const [bookmarks, setBookmarks] = useState<string[]>([]);
   const [notice, setNotice] = useState('');
+
+  // Load live catalog from /api/cloudmo/movies
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/cloudmo/movies', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled && Array.isArray(data?.movies) && data.movies.length > 0) {
+          setMovies(data.movies);
+          setSelectedSlug((prev) =>
+            data.movies.some((m: CloudMoMovie) => m.slug === prev)
+              ? prev
+              : data.movies[0].slug
+          );
+        }
+      } catch {
+        // Fallback to INITIAL_CLOUDMO_MOVIES
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -54,9 +97,24 @@ export default function CloudMoStreamer() {
     [movies, selectedSlug]
   );
 
+  // Switch back to full movie when changing selection (or trailer if no streamUrl)
+  useEffect(() => {
+    if (activeMovie.streamUrl) {
+      setPlayerMode('movie');
+    } else if (activeMovie.trailerUrl) {
+      setPlayerMode('trailer');
+    } else {
+      setPlayerMode('movie');
+    }
+  }, [activeMovie.slug, activeMovie.streamUrl, activeMovie.trailerUrl]);
+
   const activeProgress = progressMap[activeMovie.slug];
+  const activeVideoUrl =
+    playerMode === 'trailer' ? activeMovie.trailerUrl : activeMovie.streamUrl;
+  const youtubeEmbed = activeVideoUrl ? getYouTubeEmbedUrl(activeVideoUrl) : null;
 
   const handleSaveProgress = (currentTime: number, duration: number) => {
+    if (playerMode === 'trailer') return;
     if (!duration || Number.isNaN(duration)) return;
     setProgressMap((prev) => {
       const next: ProgressMap = {
@@ -162,39 +220,60 @@ export default function CloudMoStreamer() {
 
       <section className="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden shadow-2xl">
         <div className="relative bg-black aspect-video w-full">
-          {activeMovie.streamUrl ? (
-            <video
-              key={activeMovie.slug}
-              ref={videoRef}
-              src={activeMovie.streamUrl}
-              poster={activeMovie.posterUrl}
-              controls
-              className="w-full h-full object-contain"
-              onLoadedMetadata={(e) => {
-                const vid = e.currentTarget;
-                if (
-                  activeProgress &&
-                  activeProgress.currentTime > 5 &&
-                  activeProgress.currentTime < vid.duration - 10
-                ) {
-                  vid.currentTime = activeProgress.currentTime;
+          {activeVideoUrl ? (
+            youtubeEmbed ? (
+              <iframe
+                key={`${activeMovie.slug}-${playerMode}`}
+                src={youtubeEmbed}
+                title={`${activeMovie.title} (${playerMode})`}
+                allow="autoplay; encrypted-media; picture-in-picture"
+                allowFullScreen
+                className="w-full h-full border-0"
+              />
+            ) : (
+              <video
+                key={`${activeMovie.slug}-${playerMode}`}
+                ref={videoRef}
+                src={activeVideoUrl}
+                poster={activeMovie.posterUrl}
+                controls
+                autoPlay={playerMode === 'trailer'}
+                className="w-full h-full object-contain"
+                onLoadedMetadata={(e) => {
+                  if (playerMode === 'trailer') return;
+                  const vid = e.currentTarget;
+                  if (
+                    activeProgress &&
+                    activeProgress.currentTime > 5 &&
+                    activeProgress.currentTime < vid.duration - 10
+                  ) {
+                    vid.currentTime = activeProgress.currentTime;
+                  }
+                }}
+                onTimeUpdate={(e) => {
+                  const vid = e.currentTarget;
+                  if (Math.floor(vid.currentTime) % 5 === 0) {
+                    handleSaveProgress(vid.currentTime, vid.duration);
+                  }
+                }}
+                onPause={(e) =>
+                  handleSaveProgress(e.currentTarget.currentTime, e.currentTarget.duration)
                 }
-              }}
-              onTimeUpdate={(e) => {
-                const vid = e.currentTarget;
-                if (Math.floor(vid.currentTime) % 5 === 0) {
-                  handleSaveProgress(vid.currentTime, vid.duration);
-                }
-              }}
-              onPause={(e) =>
-                handleSaveProgress(e.currentTarget.currentTime, e.currentTarget.duration)
-              }
-            />
+              />
+            )
           ) : (
             <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center space-y-4">
+              {activeMovie.posterUrl && (
+                <img
+                  src={activeMovie.posterUrl}
+                  alt={activeMovie.title}
+                  className="max-h-52 rounded-xl object-cover border border-slate-800"
+                />
+              )}
               <p className="text-sm text-slate-300 max-w-md">
-                This movie is hosted externally on TeraBox. Launch the player below to stream via
-                your TeraBox referral link.
+                {playerMode === 'trailer'
+                  ? 'No trailer has been uploaded for this movie yet.'
+                  : 'This movie is hosted externally on TeraBox. Launch the player below to stream via your TeraBox referral link.'}
               </p>
               <a
                 href={activeMovie.teraboxUrl}
@@ -212,14 +291,14 @@ export default function CloudMoStreamer() {
           <div className="space-y-1.5 max-w-2xl">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold">
-                CloudMo Player
+                {playerMode === 'trailer' ? 'Trailer Preview' : 'CloudMo Player'}
               </span>
               <span className="text-slate-400">{activeMovie.year}</span>
               <span className="text-slate-600">&bull;</span>
               <span className="text-slate-400">{activeMovie.genre}</span>
               <span className="text-slate-600">&bull;</span>
               <span className="text-slate-400">{activeMovie.duration}</span>
-              {activeProgress && activeProgress.currentTime > 5 && (
+              {playerMode === 'movie' && activeProgress && activeProgress.currentTime > 5 && (
                 <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[11px] font-semibold">
                   Saved at {formatTime(activeProgress.currentTime)}
                 </span>
@@ -230,6 +309,22 @@ export default function CloudMoStreamer() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {activeMovie.trailerUrl && (
+              <button
+                type="button"
+                onClick={() =>
+                  setPlayerMode((prev) => (prev === 'trailer' ? 'movie' : 'trailer'))
+                }
+                className={`px-4 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                  playerMode === 'trailer'
+                    ? 'bg-fuchsia-500 text-white border-fuchsia-400'
+                    : 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/40 hover:bg-fuchsia-500/25'
+                }`}
+              >
+                {playerMode === 'trailer' ? 'Back to Full Movie' : 'Watch Trailer'}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => handleToggleBookmark(activeMovie.slug)}
@@ -282,19 +377,42 @@ export default function CloudMoStreamer() {
             return (
               <div
                 key={movie.id}
-                onClick={() => setSelectedSlug(movie.slug)}
+                onClick={() => {
+                  setSelectedSlug(movie.slug);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
                 className={`group rounded-2xl bg-slate-900 border overflow-hidden cursor-pointer transition ${
                   isSelected
                     ? 'border-amber-400 ring-1 ring-amber-400/30'
                     : 'border-slate-800 hover:border-slate-600'
                 }`}
               >
-                <div className="relative h-40 overflow-hidden">
-                  <img
-                    src={movie.posterUrl}
-                    alt={movie.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                  />
+                <div className="relative h-40 overflow-hidden bg-slate-950">
+                  {movie.posterUrl ? (
+                    <img
+                      src={movie.posterUrl}
+                      alt={movie.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-xs text-slate-500">
+                      No Poster
+                    </div>
+                  )}
+                  {movie.trailerUrl && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedSlug(movie.slug);
+                        setPlayerMode('trailer');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-slate-950/85 hover:bg-fuchsia-500 text-fuchsia-300 hover:text-white border border-fuchsia-500/40 text-[10px] font-bold transition cursor-pointer"
+                    >
+                      Trailer
+                    </button>
+                  )}
                   {pct > 0 && (
                     <div className="absolute bottom-0 left-0 right-0 h-1.5 bg-slate-950/80">
                       <div className="h-full bg-amber-400" style={{ width: `${pct}%` }} />

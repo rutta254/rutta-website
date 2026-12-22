@@ -1,17 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import crypto from 'crypto';
 import { prisma } from '@/lib/prisma';
+import { getIsAdmin } from '@/lib/isAdmin';
 
+export const dynamic = 'force-dynamic';
+
+function clean(value: unknown, max: number): string {
+  return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+
+// Admin only: the order list contains customers' names and contact details.
 export async function GET() {
   try {
-    const session = await getServerSession(authOptions);
-    const role = (session?.user as { role?: string } | undefined)?.role;
-    const email = session?.user?.email?.trim().toLowerCase();
-    const isAdmin = Boolean(
-      session && (role === 'ADMIN' || email === 'the_subsaharan@proton.me')
-    );
-
+    const { isAdmin } = await getIsAdmin();
     if (!isAdmin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -26,14 +27,15 @@ export async function GET() {
   }
 }
 
+// Public: anyone can place an order.
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const productId = String(body.productId ?? '').trim();
-    const quantity = Math.max(1, Number(body.quantity) || 1);
-    const buyerName = String(body.buyerName ?? '').trim();
-    const buyerContact = String(body.buyerContact ?? '').trim();
-    const notes = body.notes ? String(body.notes).trim() : null;
+    const productId = clean(body.productId, 100);
+    const quantity = Math.min(500, Math.max(1, Math.floor(Number(body.quantity) || 1)));
+    const buyerName = clean(body.buyerName, 100);
+    const buyerContact = clean(body.buyerContact, 100);
+    const notes = clean(body.notes, 500) || null;
 
     if (!productId || !buyerName || !buyerContact) {
       return NextResponse.json(
@@ -43,23 +45,25 @@ export async function POST(req: NextRequest) {
     }
 
     const result = await prisma.$transaction(async (tx) => {
+      // Take the stock in one step: the database only subtracts if enough is left,
+      // so two customers can never both get the last item.
+      const taken = await tx.cloudMoreProduct.updateMany({
+        where: { id: productId, itemsRemaining: { gte: quantity } },
+        data: { itemsRemaining: { decrement: quantity } },
+      });
+
       const product = await tx.cloudMoreProduct.findUnique({ where: { id: productId } });
       if (!product) {
         return { error: 'Product not found', status: 404 as const };
       }
-      if (product.itemsRemaining < quantity) {
+      if (taken.count === 0) {
         return {
           error: `Only ${product.itemsRemaining} item(s) remaining`,
           status: 400 as const,
         };
       }
 
-      const updatedProduct = await tx.cloudMoreProduct.update({
-        where: { id: productId },
-        data: { itemsRemaining: product.itemsRemaining - quantity },
-      });
-
-      const orderCode = `CM-${Math.floor(100000 + Math.random() * 900000)}`;
+      const orderCode = `CM-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
       const order = await tx.cloudMoreOrder.create({
         data: {
           orderCode,
@@ -74,7 +78,7 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      return { order, updatedProduct, status: 201 as const };
+      return { order, updatedProduct: product, status: 201 as const };
     });
 
     if ('error' in result) {

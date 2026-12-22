@@ -1,7 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getIsAdmin } from '@/lib/isAdmin';
 
+export const dynamic = 'force-dynamic';
+
+const STATUSES = ['PENDING', 'CONFIRMED', 'DELIVERED', 'CANCELLED'];
+
+// Admin only: the order list contains customers' names and phone numbers.
 export async function GET() {
+  const { isAdmin } = await getIsAdmin();
+  if (!isAdmin) {
+    return NextResponse.json({ error: 'Not allowed.' }, { status: 403 });
+  }
+
   try {
     const orders = await prisma.merakiOrder.findMany({
       include: {
@@ -25,14 +36,15 @@ export async function GET() {
   }
 }
 
+// Public: anyone can place an order.
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const slug = String(body.slug || '').trim();
-    const buyerName = String(body.buyerName || '').trim();
-    const buyerContact = String(body.buyerContact || '').trim();
-    const quantity = Math.max(1, Number(body.quantity) || 1);
-    const notes = body.notes ? String(body.notes).trim() : null;
+    const buyerName = String(body.buyerName || '').trim().slice(0, 80);
+    const buyerContact = String(body.buyerContact || '').trim().slice(0, 120);
+    const quantity = Math.min(10000, Math.max(1, Math.round(Number(body.quantity) || 1)));
+    const notes = body.notes ? String(body.notes).trim().slice(0, 500) : null;
 
     if (!slug || !buyerName || !buyerContact) {
       return NextResponse.json(
@@ -46,7 +58,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Meraki item not found' }, { status: 404 });
     }
 
-    const orderCode = `MRK-${Date.now().toString(36).toUpperCase()}`;
+    const random = Math.random().toString(36).slice(2, 6).toUpperCase();
+    const orderCode = `MRK-${Date.now().toString(36).toUpperCase()}${random}`;
     const totalKes = item.priceKes * quantity;
 
     const order = await prisma.merakiOrder.create({
@@ -73,11 +86,20 @@ export async function POST(req: NextRequest) {
   }
 }
 
+// Admin only: change an order's status.
 export async function PATCH(req: NextRequest) {
+  const { isAdmin } = await getIsAdmin();
+  if (!isAdmin) {
+    return NextResponse.json({ error: 'Not allowed.' }, { status: 403 });
+  }
+
   try {
     const { id, status } = await req.json();
     if (!id || !status) {
       return NextResponse.json({ error: 'id and status are required' }, { status: 400 });
+    }
+    if (!STATUSES.includes(String(status))) {
+      return NextResponse.json({ error: 'Invalid status' }, { status: 400 });
     }
 
     const order = await prisma.merakiOrder.update({

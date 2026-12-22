@@ -1,23 +1,38 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { getIsAdmin } from '@/lib/isAdmin';
 
-async function isAdminRequest() {
-  const session = await getServerSession(authOptions);
-  const role = (session?.user as { role?: string } | undefined)?.role;
-  const email = session?.user?.email?.trim().toLowerCase();
-  return Boolean(
-    session && (role === 'ADMIN' || email === 'the_subsaharan@proton.me')
-  );
-}
+export const dynamic = 'force-dynamic';
+
+const MAX_PRICE = 10_000_000;
+const MAX_IMAGE_CHARS = 3_000_000;
 
 function optionalNumber(value: unknown): number | null {
   if (value === undefined || value === null || value === '') return null;
   const n = Number(value);
-  return Number.isNaN(n) ? null : n;
+  return Number.isFinite(n) ? n : null;
 }
 
+function optionalProtein(value: unknown): number | null {
+  const n = optionalNumber(value);
+  if (n === null) return null;
+  return n >= 0 && n <= 100 ? n : null;
+}
+
+// Accept only https links or uploaded pictures; anything else is dropped.
+function cleanImageUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const url = value.trim();
+  if (!url || url.length > MAX_IMAGE_CHARS) return null;
+  if (url.startsWith('https://') || url.startsWith('data:image/')) return url;
+  return null;
+}
+
+function clean(value: unknown, max: number): string {
+  return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+
+// Public: everyone can see the catalogue.
 export async function GET() {
   try {
     const products = await prisma.feedProduct.findMany({
@@ -30,34 +45,38 @@ export async function GET() {
   }
 }
 
+// Admin only: add a product.
 export async function POST(req: NextRequest) {
-  if (!(await isAdminRequest())) {
+  const { isAdmin } = await getIsAdmin();
+  if (!isAdmin) {
     return NextResponse.json({ error: 'Unauthorized: Admin access required' }, { status: 401 });
   }
 
   try {
     const body = await req.json();
-    const name = String(body.name ?? '').trim();
-    const animalType = String(body.animalType ?? '').trim();
-    const description = String(body.description ?? '').trim();
+    const name = clean(body.name, 120);
+    const animalType = clean(body.animalType, 60);
+    const description = clean(body.description, 2000);
     const pricePerBag = Math.floor(Number(body.pricePerBag));
     const bagSizeKg = Math.floor(Number(body.bagSizeKg ?? 70));
-    const proteinPct = optionalNumber(body.proteinPct);
-    const imageUrl = body.imageUrl ? String(body.imageUrl).trim() : null;
+    const proteinPct = optionalProtein(body.proteinPct);
+    const imageUrl = cleanImageUrl(body.imageUrl);
     const inStock = body.inStock === undefined ? true : Boolean(body.inStock);
     const sortOrder =
-      body.sortOrder !== undefined && !Number.isNaN(Number(body.sortOrder))
-        ? Math.max(0, Math.floor(Number(body.sortOrder)))
+      body.sortOrder !== undefined && Number.isFinite(Number(body.sortOrder))
+        ? Math.min(100000, Math.max(0, Math.floor(Number(body.sortOrder))))
         : 0;
 
     if (
       !name ||
       !animalType ||
       !description ||
-      Number.isNaN(pricePerBag) ||
+      !Number.isFinite(pricePerBag) ||
       pricePerBag <= 0 ||
-      Number.isNaN(bagSizeKg) ||
-      bagSizeKg <= 0
+      pricePerBag > MAX_PRICE ||
+      !Number.isFinite(bagSizeKg) ||
+      bagSizeKg <= 0 ||
+      bagSizeKg > 1000
     ) {
       return NextResponse.json(
         { error: 'Name, animal type, description, price and bag size are required' },
@@ -86,8 +105,10 @@ export async function POST(req: NextRequest) {
   }
 }
 
+// Admin only: edit a product.
 export async function PATCH(req: NextRequest) {
-  if (!(await isAdminRequest())) {
+  const { isAdmin } = await getIsAdmin();
+  if (!isAdmin) {
     return NextResponse.json({ error: 'Unauthorized: Admin access required' }, { status: 401 });
   }
 
@@ -110,26 +131,28 @@ export async function PATCH(req: NextRequest) {
       sortOrder?: number;
     } = {};
 
-    if (typeof body.name === 'string' && body.name.trim()) data.name = body.name.trim();
-    if (typeof body.animalType === 'string' && body.animalType.trim()) {
-      data.animalType = body.animalType.trim();
+    const name = clean(body.name, 120);
+    if (name) data.name = name;
+
+    const animalType = clean(body.animalType, 60);
+    if (animalType) data.animalType = animalType;
+
+    const description = clean(body.description, 2000);
+    if (description) data.description = description;
+
+    if (body.pricePerBag !== undefined) {
+      const price = Math.floor(Number(body.pricePerBag));
+      if (Number.isFinite(price) && price > 0 && price <= MAX_PRICE) data.pricePerBag = price;
     }
-    if (typeof body.description === 'string' && body.description.trim()) {
-      data.description = body.description.trim();
+    if (body.bagSizeKg !== undefined) {
+      const size = Math.floor(Number(body.bagSizeKg));
+      if (Number.isFinite(size) && size > 0 && size <= 1000) data.bagSizeKg = size;
     }
-    if (body.pricePerBag !== undefined && Number(body.pricePerBag) > 0) {
-      data.pricePerBag = Math.floor(Number(body.pricePerBag));
-    }
-    if (body.bagSizeKg !== undefined && Number(body.bagSizeKg) > 0) {
-      data.bagSizeKg = Math.floor(Number(body.bagSizeKg));
-    }
-    if (body.proteinPct !== undefined) data.proteinPct = optionalNumber(body.proteinPct);
-    if (body.imageUrl !== undefined) {
-      data.imageUrl = body.imageUrl ? String(body.imageUrl).trim() : null;
-    }
+    if (body.proteinPct !== undefined) data.proteinPct = optionalProtein(body.proteinPct);
+    if (body.imageUrl !== undefined) data.imageUrl = cleanImageUrl(body.imageUrl);
     if (body.inStock !== undefined) data.inStock = Boolean(body.inStock);
-    if (body.sortOrder !== undefined && !Number.isNaN(Number(body.sortOrder))) {
-      data.sortOrder = Math.max(0, Math.floor(Number(body.sortOrder)));
+    if (body.sortOrder !== undefined && Number.isFinite(Number(body.sortOrder))) {
+      data.sortOrder = Math.min(100000, Math.max(0, Math.floor(Number(body.sortOrder))));
     }
 
     const product = await prisma.feedProduct.update({ where: { id }, data });
@@ -140,8 +163,10 @@ export async function PATCH(req: NextRequest) {
   }
 }
 
+// Admin only: delete a product.
 export async function DELETE(req: NextRequest) {
-  if (!(await isAdminRequest())) {
+  const { isAdmin } = await getIsAdmin();
+  if (!isAdmin) {
     return NextResponse.json({ error: 'Unauthorized: Admin access required' }, { status: 401 });
   }
 

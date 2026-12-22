@@ -1,6 +1,6 @@
-import Link from 'next/link';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
+import AdminViewBanner from '@/components/AdminViewBanner';
+import SiteFooter from '@/components/SiteFooter';
+import { getIsAdmin } from '@/lib/isAdmin';
 import HayaFeedsHeader from './HayaFeedsHeader';
 import HayaFeedsStore from './HayaFeedsStore';
 import {
@@ -16,12 +16,7 @@ import {
 export const dynamic = 'force-dynamic';
 
 export default async function HayaFeedsPage() {
-  const session = await getServerSession(authOptions);
-  const role = (session?.user as { role?: string } | undefined)?.role;
-  const email = session?.user?.email?.trim().toLowerCase();
-  const isAdmin = Boolean(
-    session && (role === 'ADMIN' || email === 'the_subsaharan@proton.me')
-  );
+  const { isAdmin } = await getIsAdmin();
 
   return (
     <div
@@ -30,21 +25,7 @@ export default async function HayaFeedsPage() {
     >
       <HayaFeedsHeader />
 
-      {isAdmin && (
-        <div className="bg-lime-400/10 border-b border-lime-400/30">
-          <div className="max-w-6xl mx-auto px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="text-lime-200">
-              You are viewing the client page as admin.
-            </span>
-            <Link
-              href="/admin/feeds"
-              className="font-bold text-lime-300 hover:text-white transition"
-            >
-              Manage feeds and orders &rarr;
-            </Link>
-          </div>
-        </div>
-      )}
+      {isAdmin && <AdminViewBanner href="/admin/feeds" label="Manage feeds and orders" />}
 
       <main>
         {/* Slide 1: welcome */}
@@ -89,12 +70,7 @@ export default async function HayaFeedsPage() {
         </Slide>
       </main>
 
-      <footer
-        className="border-t border-white/10 py-4 px-6 text-center text-xs text-white/50"
-        style={{ backgroundColor: SLIDE_COLORS[7] }}
-      >
-        &copy; {new Date().getFullYear()} Haya Feeds &bull; Part of RUTTA.COM.
-      </footer>
+      <SiteFooter name="Haya Feeds" background={SLIDE_COLORS[7]} />
     </div>
   );
 }

@@ -1,334 +1,389 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, ChangeEvent, FormEvent } from 'react';
 import Link from 'next/link';
+import type { CloudMoMovie } from '@/lib/cloudmoData';
 
-type Movie = {
-  id: string;
-  slug: string;
-  title: string;
-  year: number;
-  genre: string;
-  duration: string;
-  description: string;
-  posterUrl: string;
-  teraboxUrl: string;
-};
+const MAX_INLINE_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB safe limit for data URLs
 
-type ClientRequest = {
-  id: string;
-  title: string;
-  notes: string;
-  status: 'PENDING' | 'ADDED';
-  createdAt: string;
-};
-
-export default function MrUniverseAdminPage() {
-  const [activeSlide, setActiveSlide] = useState<'cloudmore' | 'requests' | 'overview'>('cloudmore');
-  const [movies, setMovies] = useState<Movie[]>([]);
-  const [requests, setRequests] = useState<ClientRequest[]>([]);
-  const [status, setStatus] = useState('');
-
-  // Form state for adding a movie/series via TeraBox link
+export default function AdminMrUniversePage() {
+  const [movies, setMovies] = useState<CloudMoMovie[]>([]);
   const [title, setTitle] = useState('');
   const [slug, setSlug] = useState('');
   const [year, setYear] = useState(String(new Date().getFullYear()));
-  const [genre, setGenre] = useState('Action');
+  const [genre, setGenre] = useState('Sci-Fi');
   const [duration, setDuration] = useState('1h 45m');
-  const [posterUrl, setPosterUrl] = useState('');
-  const [teraboxUrl, setTeraboxUrl] = useState('');
   const [description, setDescription] = useState('');
+  const [posterUrl, setPosterUrl] = useState(''); // Live base64 data URL from file upload
+  const [trailerUrl, setTrailerUrl] = useState('');
+  const [streamUrl, setStreamUrl] = useState('');
+  const [teraboxUrl, setTeraboxUrl] = useState('https://terabox.com/');
+  const [tagsText, setTagsText] = useState('Featured');
+  const [statusMessage, setStatusMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [saving, setSaving] = useState(false);
 
-  const loadData = async () => {
+  const loadMovies = async () => {
     try {
-      const res = await fetch('/api/cloudmo/movies');
-      if (res.ok) {
-        const data = await res.json();
-        setMovies(data.movies || []);
-      }
+      const res = await fetch('/api/cloudmo/movies', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data?.movies)) setMovies(data.movies);
     } catch {
-      // ignore fetch error on initial setup
-    }
-    try {
-      const raw = localStorage.getItem('cloudmore_client_requests_v1');
-      if (raw) setRequests(JSON.parse(raw));
-    } catch {
-      // ignore storage errors
+      // ignore initial load error
     }
   };
 
   useEffect(() => {
-    loadData();
+    loadMovies();
   }, []);
 
-  const handleAddMovie = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setStatus('Saving to Mr. Universe CloudMore...');
-    const finalSlug =
-      slug.trim() ||
-      title
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '');
+  const handlePosterFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setErrorMessage('');
 
-    const res = await fetch('/api/cloudmo/movies', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        slug: finalSlug,
-        title,
-        year: Number(year),
-        genre,
-        duration,
-        posterUrl,
-        teraboxUrl,
-        description,
-      }),
-    });
+    if (!file.type.startsWith('image/')) {
+      setErrorMessage('Please select a valid image file (JPG, PNG, WEBP).');
+      return;
+    }
+    if (file.size > MAX_INLINE_IMAGE_BYTES) {
+      setErrorMessage('Poster image must be under 2 MB.');
+      return;
+    }
 
-    if (res.ok) {
-      setStatus(`Added "${title}" to CloudMore! Deep link: /mr-universe?movie=${finalSlug}`);
-      setTitle('');
-      setSlug('');
-      setPosterUrl('');
-      setTeraboxUrl('');
-      setDescription('');
-      loadData();
-    } else {
-      setStatus('Failed to save movie. Check your API route / database connection.');
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setPosterUrl(reader.result);
+      }
+    };
+    reader.onerror = () => setErrorMessage('Could not read the selected image file.');
+    reader.readAsDataURL(file);
+  };
+
+  const handleTitleChange = (val: string) => {
+    setTitle(val);
+    if (!slug) {
+      setSlug(
+        val
+          .toLowerCase()
+          .trim()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '')
+      );
     }
   };
 
-  const handleCopyTelegramLink = async (movieSlug: string) => {
-    const url = `${window.location.origin}/mr-universe?movie=${movieSlug}`;
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setErrorMessage('');
+    setStatusMessage('');
+
+    const finalSlug = (slug || title)
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+
+    if (!title.trim() || !finalSlug || !teraboxUrl.trim()) {
+      setErrorMessage('Title and TeraBox link are required.');
+      return;
+    }
+
+    setSaving(true);
     try {
-      await navigator.clipboard.writeText(url);
-      setStatus(`Copied Telegram link: ${url}`);
-    } catch {
-      setStatus(url);
+      const res = await fetch('/api/cloudmo/movies', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          slug: finalSlug,
+          title: title.trim(),
+          year: Number(year) || new Date().getFullYear(),
+          genre: genre.trim() || 'General',
+          duration: duration.trim() || '1h 30m',
+          description: description.trim(),
+          posterUrl,
+          trailerUrl: trailerUrl.trim() || undefined,
+          streamUrl: streamUrl.trim() || undefined,
+          teraboxUrl: teraboxUrl.trim(),
+          tags: tagsText
+            .split(',')
+            .map((t) => t.trim())
+            .filter(Boolean),
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMessage(data?.error || `Failed to save movie (HTTP ${res.status}).`);
+        return;
+      }
+
+      setStatusMessage(`Saved "${title.trim()}"! It is now live on /cloudmo?movie=${finalSlug}`);
+      setTitle('');
+      setSlug('');
+      setDescription('');
+      setPosterUrl('');
+      setTrailerUrl('');
+      setStreamUrl('');
+      await loadMovies();
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Network error saving movie.');
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
     <main className="min-h-screen bg-slate-950 text-slate-100 p-4 sm:p-8">
-      <div className="max-w-6xl mx-auto space-y-6">
+      <div className="max-w-5xl mx-auto space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
           <div>
-            <Link href="/admin" className="text-xs text-slate-400 hover:text-amber-400 transition">
+            <Link href="/admin" className="text-xs text-slate-400 hover:text-amber-400">
               &larr; Back to Admin Hub
             </Link>
-            <h1 className="text-2xl sm:text-3xl font-black text-white mt-1">
-              Mr. Universe <span className="text-amber-400">Admin Backend</span>
+            <h1 className="text-2xl font-black text-white mt-1">
+              CloudMo <span className="text-amber-400">Movie Manager</span>
             </h1>
             <p className="text-xs text-slate-400">
-              Manage CloudMore TeraBox links, movies/series, and client requests
+              Upload live movie posters, attach trailers, and publish sample streams to /cloudmo.
             </p>
           </div>
           <Link
-            href="/mr-universe"
-            className="px-4 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-amber-400 text-xs font-bold text-amber-300 transition"
+            href="/cloudmo"
+            className="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold hover:bg-amber-300 transition"
           >
-            View Client Side &rarr;
+            Open /cloudmo Player &rarr;
           </Link>
         </header>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <button
-            type="button"
-            onClick={() => setActiveSlide('cloudmore')}
-            className={`text-left p-4 rounded-2xl border transition cursor-pointer ${
-              activeSlide === 'cloudmore'
-                ? 'bg-amber-400/10 border-amber-400 text-white'
-                : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
-            }`}
-          >
-            <p className="text-xs font-extrabold uppercase tracking-wider text-amber-400">Slide 1</p>
-            <p className="text-base font-black mt-0.5">CloudMore Streaming</p>
-            <p className="text-xs text-slate-400 mt-1">Add/manage TeraBox movie &amp; series links</p>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveSlide('requests')}
-            className={`text-left p-4 rounded-2xl border transition cursor-pointer ${
-              activeSlide === 'requests'
-                ? 'bg-amber-400/10 border-amber-400 text-white'
-                : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
-            }`}
-          >
-            <p className="text-xs font-extrabold uppercase tracking-wider text-sky-400">Slide 2</p>
-            <p className="text-base font-black mt-0.5">Client Requests ({requests.length})</p>
-            <p className="text-xs text-slate-400 mt-1">See movies/series clients asked you to add</p>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveSlide('overview')}
-            className={`text-left p-4 rounded-2xl border transition cursor-pointer ${
-              activeSlide === 'overview'
-                ? 'bg-amber-400/10 border-amber-400 text-white'
-                : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
-            }`}
-          >
-            <p className="text-xs font-extrabold uppercase tracking-wider text-emerald-400">Slide 3</p>
-            <p className="text-base font-black mt-0.5">Cloud Overview</p>
-            <p className="text-xs text-slate-400 mt-1">Platform stats &amp; Telegram channel link</p>
-          </button>
-        </div>
-
-        {status && (
-          <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-2.5 text-xs text-amber-200">
-            {status}
+        {statusMessage && (
+          <div className="rounded-xl bg-emerald-500/15 border border-emerald-500/40 px-4 py-2.5 text-xs text-emerald-200">
+            {statusMessage}
+          </div>
+        )}
+        {errorMessage && (
+          <div className="rounded-xl bg-rose-500/15 border border-rose-500/40 px-4 py-2.5 text-xs text-rose-200">
+            {errorMessage}
           </div>
         )}
 
-        {activeSlide === 'cloudmore' && (
-          <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-            <form
-              onSubmit={handleAddMovie}
-              className="lg:col-span-2 rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3"
-            >
-              <h2 className="text-sm font-extrabold uppercase tracking-wider text-amber-400">
-                Add Movie / Series (TeraBox)
-              </h2>
+        <form
+          onSubmit={handleSubmit}
+          className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4"
+        >
+          <h2 className="text-sm font-extrabold uppercase tracking-wider text-amber-400">
+            Upload New Movie / Sample
+          </h2>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-300">Movie Title *</span>
               <input
-                required
+                type="text"
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Title (e.g., Interstellar)"
-                className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
+                onChange={(e) => handleTitleChange(e.target.value)}
+                placeholder="e.g. Deep Orbit"
+                className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
               />
+            </label>
+
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-300">URL Slug</span>
               <input
+                type="text"
                 value={slug}
                 onChange={(e) => setSlug(e.target.value)}
-                placeholder="Custom slug (optional, e.g., interstellar)"
-                className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
+                placeholder="deep-orbit"
+                className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
               />
-              <div className="grid grid-cols-3 gap-2">
+            </label>
+
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-300">Genre</span>
+              <input
+                type="text"
+                value={genre}
+                onChange={(e) => setGenre(e.target.value)}
+                placeholder="Sci-Fi"
+                className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+              />
+            </label>
+
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-slate-300">Year</span>
                 <input
+                  type="number"
                   value={year}
                   onChange={(e) => setYear(e.target.value)}
-                  placeholder="Year"
-                  className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
+                  className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
                 />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-slate-300">Duration</span>
                 <input
-                  value={genre}
-                  onChange={(e) => setGenre(e.target.value)}
-                  placeholder="Genre"
-                  className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
-                />
-                <input
+                  type="text"
                   value={duration}
                   onChange={(e) => setDuration(e.target.value)}
-                  placeholder="Duration"
-                  className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
+                  placeholder="1h 45m"
+                  className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
                 />
-              </div>
-              <input
-                required
-                value={teraboxUrl}
-                onChange={(e) => setTeraboxUrl(e.target.value)}
-                placeholder="TeraBox Referral / Stream Link (https://...)"
-                className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
-              />
-              <input
-                value={posterUrl}
-                onChange={(e) => setPosterUrl(e.target.value)}
-                placeholder="Poster Image URL (https://...)"
-                className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
-              />
-              <textarea
-                rows={3}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Short synopsis..."
-                className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
-              />
-              <button
-                type="submit"
-                className="w-full rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 py-2.5 text-xs font-extrabold transition cursor-pointer"
-              >
-                Publish to Mr. Universe CloudMore
-              </button>
-            </form>
+              </label>
+            </div>
+          </div>
 
-            <div className="lg:col-span-3 rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
-              <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-300">
-                Published Catalog ({movies.length})
-              </h2>
-              {movies.length === 0 ? (
-                <p className="text-xs text-slate-400">
-                  No movies added yet. Use the form on the left to publish your first TeraBox link.
-                </p>
-              ) : (
-                <div className="space-y-2.5">
-                  {movies.map((m) => (
-                    <div
-                      key={m.id}
-                      className="rounded-xl bg-slate-950 border border-slate-800 p-3 flex items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-sm font-bold text-white truncate">{m.title}</p>
-                        <p className="text-[11px] text-slate-400">
-                          {m.genre} &bull; {m.year} &bull; {m.duration}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => handleCopyTelegramLink(m.slug)}
-                          className="px-3 py-1.5 rounded-lg bg-sky-500/15 border border-sky-500/40 text-sky-300 text-[11px] font-bold cursor-pointer"
-                        >
-                          Copy TG Link
-                        </button>
-                        <a
-                          href={m.teraboxUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-3 py-1.5 rounded-lg bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[11px] font-bold"
-                        >
-                          TeraBox
-                        </a>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+          {/* Live Poster Upload (matches CloudMore Store) */}
+          <div className="rounded-xl bg-slate-950 border border-dashed border-slate-700 p-4 flex flex-col sm:flex-row sm:items-center gap-4">
+            {posterUrl ? (
+              <img
+                src={posterUrl}
+                alt="Poster preview"
+                className="w-28 h-20 rounded-lg object-cover border border-slate-800 shrink-0"
+              />
+            ) : (
+              <div className="w-28 h-20 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-center text-[10px] text-slate-500 shrink-0">
+                No Image
+              </div>
+            )}
+            <div className="space-y-1.5 flex-1">
+              <label className="block text-xs font-bold text-slate-200">
+                Upload Live Poster Image (max 2 MB)
+              </label>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handlePosterFileChange}
+                className="block w-full text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-400 file:text-slate-950 hover:file:bg-amber-300 cursor-pointer"
+              />
+              {posterUrl && (
+                <button
+                  type="button"
+                  onClick={() => setPosterUrl('')}
+                  className="text-[11px] text-rose-400 hover:underline cursor-pointer"
+                >
+                  Remove selected image
+                </button>
               )}
             </div>
           </div>
-        )}
 
-        {activeSlide === 'requests' && (
-          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-3">
-            <h2 className="text-sm font-extrabold uppercase tracking-wider text-sky-400">
-              Client Movie &amp; Series Requests
-            </h2>
-            {requests.length === 0 ? (
-              <p className="text-xs text-slate-400">
-                When clients submit a request from Mr. Universe CloudMore, it will show up here.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {requests.map((r) => (
-                  <div key={r.id} className="rounded-xl bg-slate-950 border border-slate-800 p-3">
-                    <p className="text-sm font-bold text-white">{r.title}</p>
-                    {r.notes && <p className="text-xs text-slate-400 mt-0.5">{r.notes}</p>}
-                  </div>
-                ))}
-              </div>
-            )}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-300">
+                Trailer URL (.mp4 or YouTube link)
+              </span>
+              <input
+                type="url"
+                value={trailerUrl}
+                onChange={(e) => setTrailerUrl(e.target.value)}
+                placeholder="https://...mp4 or https://youtube.com/watch?v=..."
+                className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+              />
+            </label>
+
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-300">
+                Direct Stream URL (.mp4, optional)
+              </span>
+              <input
+                type="url"
+                value={streamUrl}
+                onChange={(e) => setStreamUrl(e.target.value)}
+                placeholder="https://...mp4"
+                className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+              />
+            </label>
+
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-300">TeraBox Link *</span>
+              <input
+                type="url"
+                value={teraboxUrl}
+                onChange={(e) => setTeraboxUrl(e.target.value)}
+                placeholder="https://terabox.com/..."
+                className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+              />
+            </label>
+
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-300">Tags (comma-separated)</span>
+              <input
+                type="text"
+                value={tagsText}
+                onChange={(e) => setTagsText(e.target.value)}
+                placeholder="Sci-Fi, Featured"
+                className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+              />
+            </label>
           </div>
-        )}
 
-        {activeSlide === 'overview' && (
-          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-2">
-            <h2 className="text-base font-extrabold text-emerald-400">Mr. Universe Cloud Overview</h2>
-            <p className="text-xs text-slate-300">
-              Total Published Titles: <strong className="text-white">{movies.length}</strong> &bull;
-              Pending Client Requests: <strong className="text-white">{requests.length}</strong>
+          <label className="block space-y-1">
+            <span className="text-xs font-semibold text-slate-300">Description</span>
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={3}
+              placeholder="Short synopsis for the movie player..."
+              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+            />
+          </label>
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-slate-950 text-xs font-extrabold transition cursor-pointer"
+          >
+            {saving ? 'Publishing...' : 'Publish Movie to CloudMo'}
+          </button>
+        </form>
+
+        <section className="space-y-3">
+          <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-300">
+            Published Movies ({movies.length})
+          </h2>
+          {movies.length === 0 ? (
+            <p className="text-xs text-slate-500">
+              No movies in the database yet. Upload your first sample above!
             </p>
-          </div>
-        )}
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {movies.map((m) => (
+                <div
+                  key={m.id}
+                  className="rounded-xl bg-slate-900 border border-slate-800 overflow-hidden flex flex-col"
+                >
+                  {m.posterUrl && (
+                    <img
+                      src={m.posterUrl}
+                      alt={m.title}
+                      className="w-full h-36 object-cover bg-slate-950"
+                    />
+                  )}
+                  <div className="p-3 space-y-1">
+                    <h3 className="text-sm font-bold text-white truncate">{m.title}</h3>
+                    <p className="text-[11px] text-slate-400">
+                      {m.genre} &bull; {m.year} &bull; {m.duration}
+                    </p>
+                    <div className="flex items-center gap-2 pt-1 text-[10px]">
+                      {m.trailerUrl && (
+                        <span className="px-2 py-0.5 rounded bg-fuchsia-500/20 text-fuchsia-300">
+                          Trailer
+                        </span>
+                      )}
+                      {m.streamUrl && (
+                        <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
+                          Direct Stream
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
     </main>
   );
