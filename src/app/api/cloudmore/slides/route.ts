@@ -1,17 +1,15 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { getIsAdmin } from '@/lib/isAdmin';
 import { v2 as cloudinary } from 'cloudinary';
+
+export const dynamic = 'force-dynamic';
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
   api_key: process.env.CLOUDINARY_API_KEY,
   api_secret: process.env.CLOUDINARY_API_SECRET,
 });
-
-const ADMIN_EMAIL = 'the_subsaharan@proton.me';
 
 type PlatformKey = 'tiktok' | 'instagram';
 
@@ -37,6 +35,11 @@ const DEFAULTS: Record<PlatformKey, SlidePayload> = {
   },
 };
 
+// Vercel rejects request bodies over about 4.5 MB before this code runs, so on the live site
+// bigger videos must be added with a link (the videoUrl field) instead of an upload.
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+
 function parsePlatform(value: unknown): PlatformKey | null {
   const normalized = String(value || '').toLowerCase();
   if (normalized === 'tiktok' || normalized === 'instagram') {
@@ -45,79 +48,14 @@ function parsePlatform(value: unknown): PlatformKey | null {
   return null;
 }
 
-async function isAuthorizedAdmin(): Promise<boolean> {
-  const cookieStore = await cookies();
-  if (cookieStore.get('admin_auth')?.value === 'true') {
-    return true;
-  }
-
-  try {
-    const session = await getServerSession(authOptions);
-    const user = session?.user as
-      | {
-          id?: string;
-          email?: string | null;
-          role?: string | null;
-          username?: string | null;
-          clientNumber?: string | number | null;
-        }
-      | undefined;
-
-    if (!user) {
-      return false;
-    }
-
-    const normalizedEmail = user.email?.trim().toLowerCase() ?? '';
-    if (
-      user.role === 'ADMIN' ||
-      user.username === 'RG000' ||
-      String(user.clientNumber ?? '') === 'RG000' ||
-      normalizedEmail === ADMIN_EMAIL
-    ) {
-      return true;
-    }
-
-    if (user.id) {
-      const byId = await prisma.user.findUnique({
-        where: { id: user.id },
-        select: { role: true, username: true, clientNumber: true, email: true },
-      });
-      if (
-        byId?.role === 'ADMIN' ||
-        byId?.username === 'RG000' ||
-        String(byId?.clientNumber ?? '') === 'RG000' ||
-        byId?.email?.trim().toLowerCase() === ADMIN_EMAIL
-      ) {
-        return true;
-      }
-    }
-
-    if (normalizedEmail) {
-      const byEmail = await prisma.user.findFirst({
-        where: {
-          email: {
-            equals: normalizedEmail,
-            mode: 'insensitive',
-          },
-        },
-        select: { role: true, username: true, clientNumber: true, email: true },
-      });
-      if (
-        byEmail?.role === 'ADMIN' ||
-        byEmail?.username === 'RG000' ||
-        String(byEmail?.clientNumber ?? '') === 'RG000' ||
-        byEmail?.email?.trim().toLowerCase() === ADMIN_EMAIL
-      ) {
-        return true;
-      }
-    }
-  } catch {
-    // Ignore session lookup errors
-  }
-
-  return false;
+// Only https links are accepted; anything else is dropped.
+function cleanUrl(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const url = value.trim().slice(0, 2000);
+  return url.startsWith('https://') ? url : '';
 }
 
+// Public: the store page reads the slides.
 export async function GET() {
   try {
     const rows = await prisma.cloudMoreSlide.findMany();
@@ -145,10 +83,11 @@ export async function GET() {
   }
 }
 
+// Admin only: change a slide.
 export async function POST(req: Request) {
   try {
-    const authorized = await isAuthorizedAdmin();
-    if (!authorized) {
+    const { isAdmin } = await getIsAdmin();
+    if (!isAdmin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -173,8 +112,8 @@ export async function POST(req: Request) {
         mediaType = rawMediaType;
       }
 
-      videoUrl = String(formData.get('videoUrl') || '').trim();
-      imageUrl = String(formData.get('imageUrl') || '').trim();
+      videoUrl = cleanUrl(formData.get('videoUrl'));
+      imageUrl = cleanUrl(formData.get('imageUrl'));
 
       const maybeFile = formData.get('file');
       if (maybeFile instanceof File && maybeFile.size > 0) {
@@ -191,8 +130,8 @@ export async function POST(req: Request) {
       ) {
         mediaType = body.mediaType;
       }
-      videoUrl = String(body?.videoUrl || '').trim();
-      imageUrl = String(body?.imageUrl || '').trim();
+      videoUrl = cleanUrl(body?.videoUrl);
+      imageUrl = cleanUrl(body?.imageUrl);
     }
 
     if (!platform) {
@@ -203,6 +142,15 @@ export async function POST(req: Request) {
     }
 
     if (file) {
+      if (
+        !process.env.CLOUDINARY_CLOUD_NAME ||
+        !process.env.CLOUDINARY_API_KEY ||
+        !process.env.CLOUDINARY_API_SECRET
+      ) {
+        console.error('Slide upload: Cloudinary keys are not set.');
+        return NextResponse.json({ error: 'Uploads are not set up yet.' }, { status: 503 });
+      }
+
       const isVideo = file.type.startsWith('video/');
       const isImage = file.type.startsWith('image/');
 
@@ -213,13 +161,13 @@ export async function POST(req: Request) {
         );
       }
 
-      const maxBytes = isVideo ? 100 * 1024 * 1024 : 10 * 1024 * 1024;
+      const maxBytes = isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
       if (file.size > maxBytes) {
         return NextResponse.json(
           {
             error: isVideo
               ? 'Video too large. Maximum size is 100MB.'
-              : 'Image too large. Maximum size is 10MB.',
+              : 'Image too large. Maximum size is 4MB.',
           },
           { status: 400 }
         );
@@ -229,24 +177,25 @@ export async function POST(req: Request) {
       const buffer = Buffer.from(bytes);
       const base64 = `data:${file.type};base64,${buffer.toString('base64')}`;
 
+      // The type is set explicitly and the formats are limited, so Cloudinary
+      // refuses anything that is not really a picture or a video.
       const uploadResult = await cloudinary.uploader.upload(base64, {
         folder: `rutta-group/cloudmore/${platform}`,
         public_id: `${platform}_9x16_slide`,
         overwrite: true,
-        resource_type: 'auto',
+        resource_type: isVideo ? 'video' : 'image',
+        allowed_formats: isVideo ? ['mp4', 'webm', 'mov'] : ['jpg', 'png', 'webp', 'gif'],
       });
 
       if (isVideo) {
         mediaType = 'video';
         videoUrl = uploadResult.secure_url;
+        imageUrl = '';
       } else {
         mediaType = 'image';
         imageUrl = uploadResult.secure_url;
         videoUrl = '';
       }
-    } else if (mediaType === 'animation' && !videoUrl && !imageUrl) {
-      videoUrl = '';
-      imageUrl = '';
     } else if (videoUrl) {
       mediaType = 'video';
     } else if (imageUrl) {

@@ -1,0 +1,305 @@
+﻿=== PROJECT TREE (src, excluding .next/node_modules) ===
+[DIR]  src\app
+[DIR]  src\backend
+[DIR]  src\components
+[DIR]  src\lib
+[DIR]  src\types
+[FILE] src\proxy.ts
+[DIR]  src\app\(client)
+[DIR]  src\app\admin
+[DIR]  src\app\api
+[DIR]  src\app\cloudmo
+[DIR]  src\app\meraki-ranch
+[DIR]  src\app\metaverse
+[DIR]  src\app\mr-universe
+[DIR]  src\app\settings
+[FILE] src\app\favicon.ico
+[FILE] src\app\globals.css
+[FILE] src\app\layout.tsx
+[FILE] src\app\page.tsx
+[FILE] src\app\template.tsx
+[DIR]  src\app\(client)\cloudmore-collections
+[DIR]  src\app\(client)\forgot-password
+[DIR]  src\app\(client)\haya-feeds
+[DIR]  src\app\(client)\haya-structures
+[DIR]  src\app\(client)\hub
+[DIR]  src\app\(client)\login
+[DIR]  src\app\(client)\meraki-ranch
+[DIR]  src\app\(client)\onboarding
+[DIR]  src\app\(client)\reset-password
+[FILE] src\app\(client)\cloudmore-collections\AboutCard.tsx
+[FILE] src\app\(client)\cloudmore-collections\cloudmoreData.ts
+[FILE] src\app\(client)\cloudmore-collections\CloudMoreHeader.tsx
+[FILE] src\app\(client)\cloudmore-collections\CloudMoreStore.tsx
+[FILE] src\app\(client)\cloudmore-collections\ConsignmentsCard.tsx
+[FILE] src\app\(client)\cloudmore-collections\OfferingsGrid.tsx
+[FILE] src\app\(client)\cloudmore-collections\page.tsx
+[FILE] src\app\(client)\cloudmore-collections\ShowcaseGallery.tsx
+[FILE] src\app\(client)\cloudmore-collections\SocialMediaGallery.tsx
+[FILE] src\app\(client)\forgot-password\page.tsx
+[FILE] src\app\(client)\haya-feeds\hayaFeedsData.ts
+[FILE] src\app\(client)\haya-feeds\HayaFeedsHeader.tsx
+[FILE] src\app\(client)\haya-feeds\HayaFeedsSections.tsx
+[FILE] src\app\(client)\haya-feeds\HayaFeedsStore.tsx
+[FILE] src\app\(client)\haya-feeds\page.tsx
+[DIR]  src\app\(client)\haya-structures\components
+[FILE] src\app\(client)\haya-structures\page.tsx
+[DIR]  src\app\(client)\haya-structures\components\AnalysisSection
+[DIR]  src\app\(client)\haya-structures\components\ConsultancySection1
+[DIR]  src\app\(client)\haya-structures\components\DesignSection
+[DIR]  src\app\(client)\haya-structures\components\ProjectsSection
+[FILE] src\app\(client)\haya-structures\components\AnalysisSection\AnalysisSection.tsx
+[FILE] src\app\(client)\haya-structures\components\AnalysisSection\BeamAnalysisTool.tsx
+[FILE] src\app\(client)\haya-structures\components\AnalysisSection\ColumnAnalysisTool.tsx
+[FILE] src\app\(client)\haya-structures\components\AnalysisSection\FoundationAnalysisTool.tsx
+[FILE] src\app\(client)\haya-structures\components\AnalysisSection\FrameAnalysisTool.tsx
+[FILE] src\app\(client)\haya-structures\components\AnalysisSection\SlabAnalysisTool.tsx
+[FILE] src\app\(client)\haya-structures\components\AnalysisSection\TrussAnalysisTool.tsx
+[FILE] src\app\(client)\haya-structures\components\AnalysisSection\WallAnalysisTool.tsx
+[FILE] src\app\(client)\haya-structures\components\ConsultancySection1\ConsultancySection1.tsx
+[DIR]  src\app\(client)\haya-structures\components\DesignSection\FoundationDesign
+[FILE] src\app\(client)\haya-structures\components\DesignSection\DesignSection.tsx
+[FILE] src\app\(client)\haya-structures\components\DesignSection\FoundationDesign\FoundationDesignTool.tsx
+[FILE] src\app\(client)\haya-structures\components\ProjectsSection\ProjectsSection.tsx
+[FILE] src\app\(client)\hub\HubClient.tsx
+[FILE] src\app\(client)\hub\page.tsx
+[FILE] src\app\(client)\login\page.tsx
+[FILE] src\app\(client)\meraki-ranch\MerakiAboutSection.tsx
+[FILE] src\app\(client)\meraki-ranch\MerakiInvestorsSection.tsx
+[FILE] src\app\(client)\meraki-ranch\MerakiOfferingsSection.tsx
+[FILE] src\app\(client)\meraki-ranch\merakiRanchData.ts
+[FILE] src\app\(client)\meraki-ranch\MerakiRanchLegacyPage.tsx
+[FILE] src\app\(client)\onboarding\OnboardingForm.tsx
+[FILE] src\app\(client)\onboarding\page.tsx
+[FILE] src\app\(client)\reset-password\page.tsx
+[FILE] src\app\(client)\reset-password\ResetForm.tsx
+[DIR]  src\app\admin\cloudmore
+[DIR]  src\app\admin\components
+[DIR]  src\app\admin\feeds
+[DIR]  src\app\admin\login
+[DIR]  src\app\admin\meraki-ranch
+[DIR]  src\app\admin\mr-universe
+[FILE] src\app\admin\page.tsx
+[FILE] src\app\admin\types.ts
+[FILE] src\app\admin\cloudmore\page.tsx
+[DIR]  src\app\admin\components\cloudmore
+[FILE] src\app\admin\components\AdminFooterBar.tsx
+[FILE] src\app\admin\components\AdminHeaderBar.tsx
+[FILE] src\app\admin\components\AdminSessionSlides.tsx
+[FILE] src\app\admin\components\ClientSessionBanner.tsx
+[FILE] src\app\admin\components\FeedsAdminPanel.tsx
+[FILE] src\app\admin\components\MembersPanel.tsx
+[FILE] src\app\admin\components\MonitoringPanel.tsx
+[FILE] src\app\admin\components\cloudmore\CloudMoreSlidesPanel.tsx
+[FILE] src\app\admin\components\cloudmore\CloudMoreStorePanel.tsx
+[FILE] src\app\admin\components\cloudmore\useCloudMoreAdmin.ts
+[FILE] src\app\admin\feeds\page.tsx
+[FILE] src\app\admin\login\page.tsx
+[FILE] src\app\admin\meraki-ranch\page.tsx
+[FILE] src\app\admin\mr-universe\page.tsx
+[DIR]  src\app\api\admin
+[DIR]  src\app\api\analyze
+[DIR]  src\app\api\auth
+[DIR]  src\app\api\cloudmo
+[DIR]  src\app\api\cloudmore
+[DIR]  src\app\api\haya-feeds
+[DIR]  src\app\api\market
+[DIR]  src\app\api\meraki
+[DIR]  src\app\api\track
+[DIR]  src\app\api\user
+[DIR]  src\app\api\admin\members
+[DIR]  src\app\api\admin\stats
+[DIR]  src\app\api\admin\members\[id]
+[FILE] src\app\api\admin\members\route.ts
+[FILE] src\app\api\admin\members\[id]\route.ts
+[FILE] src\app\api\admin\stats\route.ts
+[FILE] src\app\api\analyze\route.ts
+[DIR]  src\app\api\auth\forgot-password
+[DIR]  src\app\api\auth\reset-password
+[DIR]  src\app\api\auth\[...nextauth]
+[FILE] src\app\api\auth\forgot-password\route.ts
+[FILE] src\app\api\auth\reset-password\route.ts
+[FILE] src\app\api\auth\[...nextauth]\route.ts
+[DIR]  src\app\api\cloudmo\movies
+[DIR]  src\app\api\cloudmo\state
+[FILE] src\app\api\cloudmo\movies\route.ts
+[FILE] src\app\api\cloudmo\state\route.ts
+[DIR]  src\app\api\cloudmore\orders
+[DIR]  src\app\api\cloudmore\products
+[DIR]  src\app\api\cloudmore\slides
+[FILE] src\app\api\cloudmore\orders\route.ts
+[FILE] src\app\api\cloudmore\products\route.ts
+[FILE] src\app\api\cloudmore\slides\route.ts
+[DIR]  src\app\api\haya-feeds\orders
+[DIR]  src\app\api\haya-feeds\products
+[FILE] src\app\api\haya-feeds\orders\route.ts
+[FILE] src\app\api\haya-feeds\products\route.ts
+[FILE] src\app\api\market\route.ts
+[DIR]  src\app\api\meraki\items
+[DIR]  src\app\api\meraki\messages
+[DIR]  src\app\api\meraki\orders
+[FILE] src\app\api\meraki\items\route.ts
+[FILE] src\app\api\meraki\messages\route.ts
+[FILE] src\app\api\meraki\orders\route.ts
+[FILE] src\app\api\track\route.ts
+[DIR]  src\app\api\user\complete-profile
+[DIR]  src\app\api\user\set-password
+[DIR]  src\app\api\user\suggest-username
+[DIR]  src\app\api\user\update-profile
+[DIR]  src\app\api\user\upload-avatar
+[FILE] src\app\api\user\complete-profile\route.ts
+[FILE] src\app\api\user\set-password\route.ts
+[FILE] src\app\api\user\suggest-username\route.ts
+[FILE] src\app\api\user\update-profile\route.ts
+[FILE] src\app\api\user\upload-avatar\route.ts
+[FILE] src\app\cloudmo\CloudMoStreamer.tsx
+[FILE] src\app\cloudmo\page.tsx
+[DIR]  src\app\meraki-ranch\[slug]
+[FILE] src\app\meraki-ranch\page.tsx
+[FILE] src\app\meraki-ranch\[slug]\page.tsx
+[FILE] src\app\metaverse\page.tsx
+[FILE] src\app\mr-universe\page.tsx
+[DIR]  src\app\settings\password
+[FILE] src\app\settings\page.tsx
+[FILE] src\app\settings\PasswordSection.tsx
+[FILE] src\app\settings\SettingsClient.tsx
+[FILE] src\app\settings\password\page.tsx
+[FILE] src\components\AdminViewBanner.tsx
+[FILE] src\components\SiteFooter.tsx
+[FILE] src\components\SiteHeader.tsx
+[FILE] src\components\Slide.tsx
+[FILE] src\components\Tracker.tsx
+[DIR]  src\lib\codes
+[DIR]  src\lib\reports
+[DIR]  src\lib\structural
+[FILE] src\lib\auth.ts
+[FILE] src\lib\cloudmoData.ts
+[FILE] src\lib\isAdmin.ts
+[FILE] src\lib\notify-feed.ts
+[FILE] src\lib\notify.ts
+[FILE] src\lib\prisma.ts
+[FILE] src\lib\codes\index.ts
+[DIR]  src\lib\reports\reports
+[DIR]  src\lib\structural\foundation
+[FILE] src\lib\structural\beam.ts
+[FILE] src\lib\structural\column.ts
+[FILE] src\lib\structural\index.ts
+[FILE] src\types\next-auth.d.ts
+
+=== MERAKI / ADMIN FILE MATCHES ===
+C:\Users\chege\rutta-website\src\app\(client)\meraki-ranch\MerakiAboutSection.tsx
+C:\Users\chege\rutta-website\src\app\(client)\meraki-ranch\MerakiInvestorsSection.tsx
+C:\Users\chege\rutta-website\src\app\(client)\meraki-ranch\MerakiOfferingsSection.tsx
+C:\Users\chege\rutta-website\src\app\(client)\meraki-ranch\merakiRanchData.ts
+C:\Users\chege\rutta-website\src\app\(client)\meraki-ranch\MerakiRanchLegacyPage.tsx
+C:\Users\chege\rutta-website\src\app\admin\page.tsx
+C:\Users\chege\rutta-website\src\app\admin\types.ts
+C:\Users\chege\rutta-website\src\app\admin\cloudmore\page.tsx
+C:\Users\chege\rutta-website\src\app\admin\components\AdminFooterBar.tsx
+C:\Users\chege\rutta-website\src\app\admin\components\AdminHeaderBar.tsx
+C:\Users\chege\rutta-website\src\app\admin\components\AdminSessionSlides.tsx
+C:\Users\chege\rutta-website\src\app\admin\components\ClientSessionBanner.tsx
+C:\Users\chege\rutta-website\src\app\admin\components\FeedsAdminPanel.tsx
+C:\Users\chege\rutta-website\src\app\admin\components\MembersPanel.tsx
+C:\Users\chege\rutta-website\src\app\admin\components\MonitoringPanel.tsx
+C:\Users\chege\rutta-website\src\app\admin\components\cloudmore\CloudMoreSlidesPanel.tsx
+C:\Users\chege\rutta-website\src\app\admin\components\cloudmore\CloudMoreStorePanel.tsx
+C:\Users\chege\rutta-website\src\app\admin\components\cloudmore\useCloudMoreAdmin.ts
+C:\Users\chege\rutta-website\src\app\admin\feeds\page.tsx
+C:\Users\chege\rutta-website\src\app\admin\login\page.tsx
+C:\Users\chege\rutta-website\src\app\admin\meraki-ranch\page.tsx
+C:\Users\chege\rutta-website\src\app\admin\mr-universe\page.tsx
+C:\Users\chege\rutta-website\src\app\api\admin\members\route.ts
+C:\Users\chege\rutta-website\src\app\api\admin\members\[id]\route.ts
+C:\Users\chege\rutta-website\src\app\api\admin\stats\route.ts
+C:\Users\chege\rutta-website\src\app\api\meraki\items\route.ts
+C:\Users\chege\rutta-website\src\app\api\meraki\messages\route.ts
+C:\Users\chege\rutta-website\src\app\api\meraki\orders\route.ts
+C:\Users\chege\rutta-website\src\app\meraki-ranch\page.tsx
+C:\Users\chege\rutta-website\src\app\meraki-ranch\[slug]\page.tsx
+C:\Users\chege\rutta-website\src\components\AdminViewBanner.tsx
+C:\Users\chege\rutta-website\src\lib\isAdmin.ts
+
+=== CROSS-REFERENCES (admin / AdminConsole / meraki-ranch) ===
+@{Path=C:\Users\chege\rutta-website\src\app\admin\types.ts; LineNumber=43; Line=  | 'meraki-ranch'}
+@{Path=C:\Users\chege\rutta-website\src\app\admin\types.ts; LineNumber=81; Line=    id: 'meraki-ranch',}
+@{Path=C:\Users\chege\rutta-website\src\app\admin\types.ts; LineNumber=84; Line=    href: '/admin/meraki-ranch',}
+@{Path=C:\Users\chege\rutta-website\src\app\meraki-ranch\page.tsx; LineNumber=143; Line=      setStatusMsg(`Saved "${title}" (/meraki-ranch/${slug}).`);}
+@{Path=C:\Users\chege\rutta-website\src\app\meraki-ranch\page.tsx; LineNumber=197; Line=        cta={{ href: '/meraki-ranch', label: 'View client side' }}}
+@{Path=C:\Users\chege\rutta-website\src\app\meraki-ranch\page.tsx; LineNumber=331; Line=                  placeholder="Story / details shown on /meraki-ranch/[slug]"}
+@{Path=C:\Users\chege\rutta-website\src\app\meraki-ranch\page.tsx; LineNumber=369; Line=                        href={`/meraki-ranch/${it.slug}`}}
+
+=== PAGE HEADERS (client vs admin) ===
+--- src\app\meraki-ranch\page.tsx ---
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import SiteHeader from '@/components/SiteHeader';
+import SiteFooter from '@/components/SiteFooter';
+
+type MerakiItem = {
+  id: string;
+  slug: string;
+  section: string;
+  title: string;
+  tagline: string;
+  story: string;
+  imageUrl: string | null;
+  galleryUrls: string[];
+  unitLabel: string;
+  priceKes: number;
+  inStock: boolean;
+};
+
+type MerakiOrder = {
+  id: string;
+  orderCode: string;
+  quantity: number;
+  totalKes: number;
+  buyerName: string;
+  buyerContact: string;
+  notes: string | null;
+  status: string;
+  createdAt: string;
+  item: { slug: string; title: string; section: string; unitLabel: string };
+};
+
+type MerakiMessage = {
+--- src\app\(client)\meraki-ranch\page.tsx (MISSING) ---
+--- src\app\admin\meraki-ranch\page.tsx ---
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+
+type MerakiItem = {
+  id: string;
+  slug: string;
+  section: string;
+  title: string;
+  tagline: string;
+  story: string;
+  imageUrl: string | null;
+  galleryUrls: string[];
+  unitLabel: string;
+  priceKes: number;
+  inStock: boolean;
+};
+
+type MerakiOrder = {
+  id: string;
+  orderCode: string;
+  quantity: number;
+  totalKes: number;
+  buyerName: string;
+  buyerContact: string;
+  notes: string | null;
+  status: string;
+  createdAt: string;
+  item: { slug: string; title: string; section: string; unitLabel: string };
+};
+
+type MerakiMessage = {
+  id: string;
+  senderName: string;

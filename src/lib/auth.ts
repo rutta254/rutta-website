@@ -14,6 +14,28 @@ import { notifyNewMember } from "@/lib/notify";
 
 const ADMIN_EMAIL = "the_subsaharan@proton.me";
 
+// Roles are re-read from the database at least this often, so a change
+// (for example a demotion) takes effect within a few minutes.
+const ROLE_REFRESH_MS = 5 * 60 * 1000;
+
+// A social login is only linked to an existing account with the same email when the
+// provider vouches that the email really belongs to that person.
+function providerVouchesForEmail(provider: string, profile: unknown): boolean {
+  const p = (profile ?? {}) as Record<string, unknown>;
+  switch (provider) {
+    case "google":
+      return p.email_verified === true;
+    case "discord":
+      return p.verified === true;
+    case "linkedin":
+      return p.email_verified !== false;
+    case "github":
+      return true; // GitHub only hands over verified addresses
+    default:
+      return false; // X (Twitter) and anything else
+  }
+}
+
 export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma) as Adapter,
   session: {
@@ -88,7 +110,7 @@ export const authOptions: NextAuthOptions = {
   },
   secret: process.env.NEXTAUTH_SECRET,
   callbacks: {
-    async signIn({ user, account }) {
+    async signIn({ user, account, profile }) {
       if (!user.email) return true;
 
       const normalizedEmail = user.email.trim().toLowerCase();
@@ -100,17 +122,15 @@ export const authOptions: NextAuthOptions = {
             mode: "insensitive",
           },
         },
-        include: { accounts: true },
       });
 
-      const isRg000Admin =
-        existingUser?.username === "RG000" ||
-        (existingUser?.clientNumber !== null &&
-          existingUser?.clientNumber !== undefined &&
-          String(existingUser.clientNumber) === "RG000") ||
-        normalizedEmail === ADMIN_EMAIL;
+      // The admin account can only sign in with an emailed link.
+      const isAdminAccount =
+        normalizedEmail === ADMIN_EMAIL ||
+        existingUser?.role === "ADMIN" ||
+        existingUser?.username === "RG000";
 
-      if (isRg000Admin && account?.provider && account.provider !== "email") {
+      if (isAdminAccount && account?.provider && account.provider !== "email") {
         return false;
       }
 
@@ -120,11 +140,22 @@ export const authOptions: NextAuthOptions = {
         account.provider !== "email" &&
         account.provider !== "credentials"
       ) {
-        const alreadyLinked = existingUser.accounts.some(
-          (a) => a.provider === account.provider
-        );
+        // Is this exact social account already attached to someone?
+        const linked = await prisma.account.findUnique({
+          where: {
+            provider_providerAccountId: {
+              provider: account.provider,
+              providerAccountId: account.providerAccountId,
+            },
+          },
+        });
 
-        if (!alreadyLinked) {
+        if (!linked) {
+          // Only attach it to the existing account if the provider vouches for the email.
+          if (!providerVouchesForEmail(account.provider, profile)) {
+            return false;
+          }
+
           await prisma.account.create({
             data: {
               userId: existingUser.id,
@@ -169,33 +200,33 @@ export const authOptions: NextAuthOptions = {
         }
       }
 
-      if (user || trigger === "update" || !token.role || !token.clientNumber) {
-        if (token.id) {
-          const dbUser = await prisma.user.findUnique({
-            where: { id: token.id as string },
-          });
-          if (dbUser) {
-            const dbClientNumberStr =
-              dbUser.clientNumber !== null && dbUser.clientNumber !== undefined
-                ? String(dbUser.clientNumber)
-                : null;
+      const stale = Date.now() - Number(token.checkedAt ?? 0) > ROLE_REFRESH_MS;
 
-            const isAdminAccount =
-              dbUser.role === "ADMIN" ||
-              dbClientNumberStr === "RG000" ||
-              dbUser.username === "RG000" ||
-              dbUser.email?.trim().toLowerCase() === ADMIN_EMAIL;
+      if (token.id && (user || trigger === "update" || !token.role || stale)) {
+        const dbUser = await prisma.user.findUnique({
+          where: { id: token.id as string },
+        });
+        if (dbUser) {
+          const dbClientNumberStr =
+            dbUser.clientNumber !== null && dbUser.clientNumber !== undefined
+              ? String(dbUser.clientNumber)
+              : null;
 
-            token.role = isAdminAccount ? "ADMIN" : dbUser.role ?? "CLIENT";
-            token.clientNumber =
-              dbClientNumberStr ?? (isAdminAccount ? "RG000" : null);
-            token.username = dbUser.username ?? null;
-            token.profileComplete = isAdminAccount
-              ? true
-              : Boolean(dbUser.profileComplete);
-            token.email = dbUser.email?.toLowerCase() ?? token.email;
-          }
+          // Admin means the ADMIN role or the admin email. A username is never enough.
+          const isAdminAccount =
+            dbUser.role === "ADMIN" ||
+            dbUser.email?.trim().toLowerCase() === ADMIN_EMAIL;
+
+          token.role = isAdminAccount ? "ADMIN" : dbUser.role ?? "CLIENT";
+          token.clientNumber =
+            dbClientNumberStr ?? (isAdminAccount ? "RG000" : null);
+          token.username = dbUser.username ?? null;
+          token.profileComplete = isAdminAccount
+            ? true
+            : Boolean(dbUser.profileComplete);
+          token.email = dbUser.email?.toLowerCase() ?? token.email;
         }
+        token.checkedAt = Date.now();
       }
 
       return token;

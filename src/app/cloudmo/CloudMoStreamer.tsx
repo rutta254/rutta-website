@@ -1,55 +1,52 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { CloudMoMovie, INITIAL_CLOUDMO_MOVIES } from '@/lib/cloudmoData';
 
-type ProgressMap = Record<string, { currentTime: number; duration: number; updatedAt: number }>;
+// Replace with your real Telegram group invite link
+const TELEGRAM_GROUP_URL = 'https://t.me/your_group_link';
 
-const PROGRESS_KEY = 'cloudmo_watch_progress_v1';
+// A movie shows under a category when its genre text contains that word
+const CATEGORIES = ['Action', 'Anime', 'Series', 'Comedy', 'Drama', 'Horror', 'Sci-Fi'];
+
 const BOOKMARKS_KEY = 'cloudmo_bookmarks_v1';
+const HISTORY_KEY = 'cloudmo_history_v1';
 
-function formatTime(sec: number): string {
-  if (!Number.isFinite(sec) || sec < 0) return '00:00';
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = Math.floor(sec % 60);
-  return h > 0
-    ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-    : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+type History = Record<string, number>; // slug -> time last opened
+
+const inCategory = (m: CloudMoMovie, category: string) =>
+  m.genre.toLowerCase().includes(category.toLowerCase());
+
+function readStorage<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
-function getYouTubeEmbedUrl(url: string): string | null {
+function writeStorage(key: string, value: unknown) {
   try {
-    const parsed = new URL(url);
-    if (parsed.hostname.includes('youtu.be')) {
-      const id = parsed.pathname.slice(1);
-      return id ? `https://www.youtube.com/embed/${id}?autoplay=1` : null;
-    }
-    if (parsed.hostname.includes('youtube.com')) {
-      const id = parsed.searchParams.get('v');
-      return id ? `https://www.youtube.com/embed/${id}?autoplay=1` : null;
-    }
+    localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    return null;
+    // ignore storage errors
   }
-  return null;
 }
 
 export default function CloudMoStreamer() {
   const searchParams = useSearchParams();
-  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const movieParam = searchParams.get('movie');
 
   const [movies, setMovies] = useState<CloudMoMovie[]>(INITIAL_CLOUDMO_MOVIES);
-  const [selectedSlug, setSelectedSlug] = useState<string>(INITIAL_CLOUDMO_MOVIES[0].slug);
-  const [playerMode, setPlayerMode] = useState<'movie' | 'trailer'>('movie');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterMode, setFilterMode] = useState<'all' | 'saved' | 'continue'>('all');
-  const [progressMap, setProgressMap] = useState<ProgressMap>({});
+  const [openSlug, setOpenSlug] = useState<string | null>(movieParam);
+  const [view, setView] = useState('All');
+  const [search, setSearch] = useState('');
   const [bookmarks, setBookmarks] = useState<string[]>([]);
-  const [notice, setNotice] = useState('');
+  const [history, setHistory] = useState<History>({});
+  const [copied, setCopied] = useState('');
 
-  // Load live catalog from /api/cloudmo/movies
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -59,14 +56,9 @@ export default function CloudMoStreamer() {
         const data = await res.json();
         if (!cancelled && Array.isArray(data?.movies) && data.movies.length > 0) {
           setMovies(data.movies);
-          setSelectedSlug((prev) =>
-            data.movies.some((m: CloudMoMovie) => m.slug === prev)
-              ? prev
-              : data.movies[0].slug
-          );
         }
       } catch {
-        // Fallback to INITIAL_CLOUDMO_MOVIES
+        // keep the built-in list
       }
     })();
     return () => {
@@ -75,395 +67,223 @@ export default function CloudMoStreamer() {
   }, []);
 
   useEffect(() => {
-    try {
-      const rawProgress = localStorage.getItem(PROGRESS_KEY);
-      if (rawProgress) setProgressMap(JSON.parse(rawProgress));
-      const rawBookmarks = localStorage.getItem(BOOKMARKS_KEY);
-      if (rawBookmarks) setBookmarks(JSON.parse(rawBookmarks));
-    } catch {
-      // ignore storage errors
-    }
+    setBookmarks(readStorage<string[]>(BOOKMARKS_KEY, []));
+    setHistory(readStorage<History>(HISTORY_KEY, {}));
   }, []);
 
   useEffect(() => {
-    const movieParam = searchParams.get('movie');
-    if (movieParam && movies.some((m) => m.slug === movieParam)) {
-      setSelectedSlug(movieParam);
-    }
-  }, [searchParams, movies]);
+    setOpenSlug(movieParam);
+  }, [movieParam]);
 
-  const activeMovie = useMemo(
-    () => movies.find((m) => m.slug === selectedSlug) || movies[0],
-    [movies, selectedSlug]
-  );
+  const openMovie = movies.find((m) => m.slug === openSlug);
 
-  // Switch back to full movie when changing selection (or trailer if no streamUrl)
-  useEffect(() => {
-    if (activeMovie.streamUrl) {
-      setPlayerMode('movie');
-    } else if (activeMovie.trailerUrl) {
-      setPlayerMode('trailer');
-    } else {
-      setPlayerMode('movie');
-    }
-  }, [activeMovie.slug, activeMovie.streamUrl, activeMovie.trailerUrl]);
+  const recent = movies
+    .filter((m) => history[m.slug])
+    .sort((a, b) => history[b.slug] - history[a.slug]);
+  const lastWatched = recent[0];
 
-  const activeProgress = progressMap[activeMovie.slug];
-  const activeVideoUrl =
-    playerMode === 'trailer' ? activeMovie.trailerUrl : activeMovie.streamUrl;
-  const youtubeEmbed = activeVideoUrl ? getYouTubeEmbedUrl(activeVideoUrl) : null;
+  const matches = movies.filter((m) => {
+    const q = search.toLowerCase();
+    return m.title.toLowerCase().includes(q) || m.genre.toLowerCase().includes(q);
+  });
 
-  const handleSaveProgress = (currentTime: number, duration: number) => {
-    if (playerMode === 'trailer') return;
-    if (!duration || Number.isNaN(duration)) return;
-    setProgressMap((prev) => {
-      const next: ProgressMap = {
-        ...prev,
-        [activeMovie.slug]: { currentTime, duration, updatedAt: Date.now() },
-      };
-      try {
-        localStorage.setItem(PROGRESS_KEY, JSON.stringify(next));
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
+  const shown =
+    view === 'Saved'
+      ? matches.filter((m) => bookmarks.includes(m.slug))
+      : view === 'Continue watching'
+        ? recent.filter((m) => matches.includes(m))
+        : view === 'All'
+          ? matches
+          : matches.filter((m) => inCategory(m, view));
+
+  // On "All" with no search, group into rows by category
+  const grouped = view === 'All' && !search;
+  const rows = grouped
+    ? [
+        ...CATEGORIES.map((c) => ({ title: c, items: movies.filter((m) => inCategory(m, c)) })),
+        { title: 'More', items: movies.filter((m) => !CATEGORIES.some((c) => inCategory(m, c))) },
+      ].filter((r) => r.items.length > 0)
+    : [];
+
+  const markWatched = (slug: string) => {
+    const next = { ...history, [slug]: Date.now() };
+    setHistory(next);
+    writeStorage(HISTORY_KEY, next);
   };
 
-  const handleToggleBookmark = (slug: string) => {
-    setBookmarks((prev) => {
-      const exists = prev.includes(slug);
-      const next = exists ? prev.filter((s) => s !== slug) : [...prev, slug];
-      try {
-        localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(next));
-      } catch {
-        // ignore storage errors
-      }
-      setNotice(exists ? 'Removed from Saved Movies.' : 'Saved to your CloudMo bookmarks.');
-      return next;
-    });
+  const toggleSaved = (slug: string) => {
+    const next = bookmarks.includes(slug)
+      ? bookmarks.filter((s) => s !== slug)
+      : [...bookmarks, slug];
+    setBookmarks(next);
+    writeStorage(BOOKMARKS_KEY, next);
   };
 
-  const handleCopyTelegramLink = async (slug: string) => {
+  const copyLink = async (slug: string) => {
     const url = `${window.location.origin}/cloudmo?movie=${slug}`;
     try {
       await navigator.clipboard.writeText(url);
-      setNotice('Telegram share link copied! Paste it into your CloudMo channel.');
+      setCopied('Link copied');
     } catch {
-      setNotice(`Share link: ${url}`);
+      setCopied(url);
     }
   };
 
-  const filteredMovies = useMemo(() => {
-    return movies.filter((m) => {
-      const matchesSearch =
-        m.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        m.genre.toLowerCase().includes(searchQuery.toLowerCase());
-      if (!matchesSearch) return false;
-      if (filterMode === 'saved') return bookmarks.includes(m.slug);
-      if (filterMode === 'continue') {
-        const p = progressMap[m.slug];
-        return Boolean(p && p.currentTime > 5 && p.currentTime < p.duration - 15);
-      }
-      return true;
-    });
-  }, [movies, searchQuery, filterMode, bookmarks, progressMap]);
+  const open = (slug: string) => {
+    setCopied('');
+    setOpenSlug(slug);
+  };
 
-  const suggestedMovies = useMemo(() => {
-    return movies
-      .filter((m) => m.slug !== activeMovie.slug)
-      .sort((a, b) =>
-        a.genre === activeMovie.genre ? -1 : b.genre === activeMovie.genre ? 1 : 0
-      );
-  }, [movies, activeMovie]);
-
-  const isBookmarked = bookmarks.includes(activeMovie.slug);
+  const card = (m: CloudMoMovie) => (
+    <button
+      key={m.id}
+      type="button"
+      onClick={() => open(m.slug)}
+      className="w-36 sm:w-44 shrink-0 text-left cursor-pointer group"
+    >
+      <div className="aspect-[2/3] rounded-xl overflow-hidden bg-slate-900 border border-slate-800 group-hover:border-amber-400 group-focus-visible:border-amber-400">
+        {m.posterUrl ? (
+          <img src={m.posterUrl} alt="" className="w-full h-full object-cover" />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center p-3 text-center text-xs text-slate-500">
+            {m.title}
+          </div>
+        )}
+      </div>
+      <p className="mt-2 text-sm font-bold text-white truncate">{m.title}</p>
+      <p className="text-xs text-slate-400 truncate">
+        {m.year}, {m.genre}
+      </p>
+    </button>
+  );
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 rounded-2xl bg-slate-900/90 border border-slate-800 p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          {(['all', 'continue', 'saved'] as const).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              onClick={() => setFilterMode(mode)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold capitalize border transition cursor-pointer ${
-                filterMode === mode
-                  ? 'bg-amber-400 text-slate-950 border-amber-300'
-                  : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
-              }`}
-            >
-              {mode === 'all'
-                ? 'All Movies'
-                : mode === 'continue'
-                  ? 'Continue Watching'
-                  : `Saved (${bookmarks.length})`}
-            </button>
-          ))}
-        </div>
+      <input
+        type="search"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="Search movies and series"
+        className="w-full md:w-96 rounded-xl bg-slate-900 border border-slate-800 focus:border-amber-400 focus:outline-none px-4 py-2.5 text-sm text-white"
+      />
 
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search CloudMo library..."
-          className="w-full md:w-72 rounded-xl bg-slate-950 border border-slate-800 focus:border-amber-400 focus:outline-none px-3.5 py-2 text-xs text-white"
-        />
-      </div>
+      <nav className="flex gap-2 overflow-x-auto pb-1">
+        {['All', ...CATEGORIES, 'Continue watching', 'Saved'].map((name) => (
+          <button
+            key={name}
+            type="button"
+            onClick={() => setView(name)}
+            className={`shrink-0 px-4 py-2 rounded-full text-xs font-bold border cursor-pointer ${
+              view === name
+                ? 'bg-amber-400 text-slate-950 border-amber-300'
+                : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-600'
+            }`}
+          >
+            {name}
+          </button>
+        ))}
+      </nav>
 
-      {notice && (
-        <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-4 py-2 text-xs text-amber-200">
-          {notice}
-        </div>
+      {lastWatched && view === 'All' && !search && (
+        <button
+          type="button"
+          onClick={() => open(lastWatched.slug)}
+          className="w-full text-left rounded-2xl bg-slate-900 border border-amber-400/40 p-4 cursor-pointer"
+        >
+          <p className="text-xs text-amber-300">Continue watching</p>
+          <p className="text-lg font-black text-white">{lastWatched.title}</p>
+          <p className="text-xs text-slate-400">
+            Last opened {new Date(history[lastWatched.slug]).toLocaleString()}
+          </p>
+        </button>
       )}
 
-      <section className="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden shadow-2xl">
-        <div className="relative bg-black aspect-video w-full">
-          {activeVideoUrl ? (
-            youtubeEmbed ? (
-              <iframe
-                key={`${activeMovie.slug}-${playerMode}`}
-                src={youtubeEmbed}
-                title={`${activeMovie.title} (${playerMode})`}
-                allow="autoplay; encrypted-media; picture-in-picture"
-                allowFullScreen
-                className="w-full h-full border-0"
-              />
-            ) : (
-              <video
-                key={`${activeMovie.slug}-${playerMode}`}
-                ref={videoRef}
-                src={activeVideoUrl}
-                poster={activeMovie.posterUrl}
-                controls
-                autoPlay={playerMode === 'trailer'}
-                className="w-full h-full object-contain"
-                onLoadedMetadata={(e) => {
-                  if (playerMode === 'trailer') return;
-                  const vid = e.currentTarget;
-                  if (
-                    activeProgress &&
-                    activeProgress.currentTime > 5 &&
-                    activeProgress.currentTime < vid.duration - 10
-                  ) {
-                    vid.currentTime = activeProgress.currentTime;
-                  }
-                }}
-                onTimeUpdate={(e) => {
-                  const vid = e.currentTarget;
-                  if (Math.floor(vid.currentTime) % 5 === 0) {
-                    handleSaveProgress(vid.currentTime, vid.duration);
-                  }
-                }}
-                onPause={(e) =>
-                  handleSaveProgress(e.currentTarget.currentTime, e.currentTarget.duration)
-                }
-              />
-            )
-          ) : (
-            <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center space-y-4">
-              {activeMovie.posterUrl && (
-                <img
-                  src={activeMovie.posterUrl}
-                  alt={activeMovie.title}
-                  className="max-h-52 rounded-xl object-cover border border-slate-800"
-                />
-              )}
-              <p className="text-sm text-slate-300 max-w-md">
-                {playerMode === 'trailer'
-                  ? 'No trailer has been uploaded for this movie yet.'
-                  : 'This movie is hosted externally on TeraBox. Launch the player below to stream via your TeraBox referral link.'}
-              </p>
-              <a
-                href={activeMovie.teraboxUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition"
-              >
-                Watch on TeraBox &rarr;
-              </a>
-            </div>
-          )}
+      {grouped ? (
+        rows.map((row) => (
+          <section key={row.title} className="space-y-3">
+            <h3 className="text-base font-extrabold text-white">{row.title}</h3>
+            <div className="flex gap-4 overflow-x-auto pb-2">{row.items.map(card)}</div>
+          </section>
+        ))
+      ) : shown.length > 0 ? (
+        <div className="flex flex-wrap gap-4">{shown.map(card)}</div>
+      ) : (
+        <p className="text-sm text-slate-400">
+          Nothing here yet. Try another category or ask in our Telegram group.
+        </p>
+      )}
+
+      <section className="rounded-2xl bg-slate-900 border border-slate-800 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h3 className="text-base font-extrabold text-white">Can&apos;t find a movie?</h3>
+          <p className="text-sm text-slate-400">
+            Join our Telegram group to search for titles and request new ones.
+          </p>
         </div>
+        <a
+          href={TELEGRAM_GROUP_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="shrink-0 px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-sm font-extrabold text-center"
+        >
+          Join the Telegram group
+        </a>
+      </section>
 
-        <div className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1.5 max-w-2xl">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold">
-                {playerMode === 'trailer' ? 'Trailer Preview' : 'CloudMo Player'}
-              </span>
-              <span className="text-slate-400">{activeMovie.year}</span>
-              <span className="text-slate-600">&bull;</span>
-              <span className="text-slate-400">{activeMovie.genre}</span>
-              <span className="text-slate-600">&bull;</span>
-              <span className="text-slate-400">{activeMovie.duration}</span>
-              {playerMode === 'movie' && activeProgress && activeProgress.currentTime > 5 && (
-                <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[11px] font-semibold">
-                  Saved at {formatTime(activeProgress.currentTime)}
-                </span>
-              )}
-            </div>
-            <h2 className="text-xl sm:text-2xl font-black text-white">{activeMovie.title}</h2>
-            <p className="text-xs sm:text-sm text-slate-400">{activeMovie.description}</p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            {activeMovie.trailerUrl && (
+      {openMovie && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
+          onClick={() => setOpenSlug(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={openMovie.title}
+            className="w-full max-w-md max-h-full overflow-y-auto rounded-2xl bg-slate-900 border border-slate-700 p-5 space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <h2 className="text-xl font-black text-white">{openMovie.title}</h2>
               <button
                 type="button"
-                onClick={() =>
-                  setPlayerMode((prev) => (prev === 'trailer' ? 'movie' : 'trailer'))
-                }
-                className={`px-4 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                  playerMode === 'trailer'
-                    ? 'bg-fuchsia-500 text-white border-fuchsia-400'
-                    : 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/40 hover:bg-fuchsia-500/25'
-                }`}
+                onClick={() => setOpenSlug(null)}
+                className="text-sm text-slate-400 hover:text-white cursor-pointer"
               >
-                {playerMode === 'trailer' ? 'Back to Full Movie' : 'Watch Trailer'}
+                Close
               </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => handleToggleBookmark(activeMovie.slug)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                isBookmarked
-                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                  : 'bg-slate-950 text-slate-200 border-slate-700 hover:border-amber-400'
-              }`}
-            >
-              {isBookmarked ? 'Saved ★' : 'Bookmark ☆'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleCopyTelegramLink(activeMovie.slug)}
-              className="px-4 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 text-xs font-bold transition cursor-pointer"
-            >
-              Copy Telegram Link
-            </button>
+            </div>
+            <p className="text-xs text-slate-400">
+              {openMovie.year}, {openMovie.genre}, {openMovie.duration}
+            </p>
+            <p className="text-sm text-slate-300">{openMovie.description}</p>
 
             <a
-              href={activeMovie.teraboxUrl}
+              href={openMovie.teraboxUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition"
+              onClick={() => markWatched(openMovie.slug)}
+              className="block text-center px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-sm font-extrabold"
             >
-              Stream via TeraBox &rarr;
+              View on TeraBox
             </a>
+
+            <div className="flex flex-wrap gap-4 text-xs font-bold text-slate-300">
+              <button type="button" onClick={() => toggleSaved(openMovie.slug)} className="cursor-pointer">
+                {bookmarks.includes(openMovie.slug) ? 'Remove from saved' : 'Save'}
+              </button>
+              <button type="button" onClick={() => copyLink(openMovie.slug)} className="cursor-pointer">
+                Copy share link
+              </button>
+              {openMovie.trailerUrl && (
+                <a href={openMovie.trailerUrl} target="_blank" rel="noopener noreferrer">
+                  Watch trailer
+                </a>
+              )}
+            </div>
+            {copied && <p className="text-xs text-emerald-300">{copied}</p>}
           </div>
         </div>
-      </section>
-
-      <section className="space-y-3">
-        <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-300">
-          {filterMode === 'all'
-            ? 'CloudMo Library'
-            : filterMode === 'saved'
-              ? 'Saved Movies'
-              : 'Continue Watching'}
-        </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredMovies.map((movie) => {
-            const p = progressMap[movie.slug];
-            const pct =
-              p && p.duration > 0
-                ? Math.min(100, Math.round((p.currentTime / p.duration) * 100))
-                : 0;
-            const isSelected = movie.slug === activeMovie.slug;
-
-            return (
-              <div
-                key={movie.id}
-                onClick={() => {
-                  setSelectedSlug(movie.slug);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className={`group rounded-2xl bg-slate-900 border overflow-hidden cursor-pointer transition ${
-                  isSelected
-                    ? 'border-amber-400 ring-1 ring-amber-400/30'
-                    : 'border-slate-800 hover:border-slate-600'
-                }`}
-              >
-                <div className="relative h-40 overflow-hidden bg-slate-950">
-                  {movie.posterUrl ? (
-                    <img
-                      src={movie.posterUrl}
-                      alt={movie.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-xs text-slate-500">
-                      No Poster
-                    </div>
-                  )}
-                  {movie.trailerUrl && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedSlug(movie.slug);
-                        setPlayerMode('trailer');
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
-                      className="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-slate-950/85 hover:bg-fuchsia-500 text-fuchsia-300 hover:text-white border border-fuchsia-500/40 text-[10px] font-bold transition cursor-pointer"
-                    >
-                      Trailer
-                    </button>
-                  )}
-                  {pct > 0 && (
-                    <div className="absolute bottom-0 left-0 right-0 h-1.5 bg-slate-950/80">
-                      <div className="h-full bg-amber-400" style={{ width: `${pct}%` }} />
-                    </div>
-                  )}
-                </div>
-                <div className="p-4 space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] text-slate-400">
-                    <span>
-                      {movie.genre} &bull; {movie.year}
-                    </span>
-                    {pct > 0 && <span className="text-amber-300 font-semibold">{pct}%</span>}
-                  </div>
-                  <h4 className="text-sm font-bold text-white truncate">{movie.title}</h4>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="space-y-3 pt-2 border-t border-slate-800">
-        <h3 className="text-sm font-extrabold uppercase tracking-wider text-amber-400">
-          Suggested For You
-        </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {suggestedMovies.map((movie) => (
-            <button
-              key={movie.id}
-              type="button"
-              onClick={() => {
-                setSelectedSlug(movie.slug);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="text-left rounded-xl bg-slate-900/70 hover:bg-slate-900 border border-slate-800 hover:border-amber-400/50 p-3 flex items-center gap-3 transition cursor-pointer"
-            >
-              <img
-                src={movie.posterUrl}
-                alt={movie.title}
-                className="w-16 h-12 rounded-lg object-cover shrink-0"
-              />
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-white truncate">{movie.title}</p>
-                <p className="text-[11px] text-slate-400">
-                  {movie.genre} &bull; {movie.duration}
-                </p>
-              </div>
-            </button>
-          ))}
-        </div>
-      </section>
+      )}
     </div>
   );
 }

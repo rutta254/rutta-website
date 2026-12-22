@@ -1,6 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getIsAdmin } from '@/lib/isAdmin';
 
+export const dynamic = 'force-dynamic';
+
+const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+function clean(value: unknown, max: number): string {
+  return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+
+// Only https links are accepted; anything else is dropped.
+function cleanUrl(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const url = value.trim().slice(0, 2000);
+  return url.startsWith('https://') ? url : '';
+}
+
+// Signed-in members can browse the movies (the site's login rule covers this route).
 export async function GET(req: NextRequest) {
   try {
     const slug = req.nextUrl.searchParams.get('slug');
@@ -23,57 +40,62 @@ export async function GET(req: NextRequest) {
   }
 }
 
+// Admin only: add or update a movie (matched by slug).
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const {
-      slug,
-      title,
-      year,
-      genre,
-      duration,
-      description,
-      posterUrl,
-      trailerUrl,
-      streamUrl,
-      teraboxUrl,
-      tags,
-    } = body;
+    const { isAdmin } = await getIsAdmin();
+    if (!isAdmin) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
 
-    if (!slug || !title || !teraboxUrl) {
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
+    }
+
+    const slug = clean(body.slug, 80).toLowerCase();
+    const title = clean(body.title, 150);
+    const teraboxUrl = cleanUrl(body.teraboxUrl);
+
+    if (!slug || !SLUG_PATTERN.test(slug) || !title || !teraboxUrl) {
       return NextResponse.json(
-        { error: 'slug, title, and teraboxUrl are required' },
+        {
+          error:
+            'A slug (lowercase letters, numbers and dashes), a title, and a teraboxUrl starting with https:// are required',
+        },
         { status: 400 }
       );
     }
 
+    const yearInput = Math.round(Number(body.year));
+    const year =
+      Number.isFinite(yearInput) && yearInput >= 1888 && yearInput <= new Date().getFullYear() + 2
+        ? yearInput
+        : new Date().getFullYear();
+
+    const tags = Array.isArray(body.tags)
+      ? body.tags
+          .map((t: unknown) => clean(t, 40))
+          .filter(Boolean)
+          .slice(0, 20)
+      : [];
+
+    const data = {
+      title,
+      year,
+      genre: clean(body.genre, 60) || 'General',
+      duration: clean(body.duration, 30) || '1h 30m',
+      description: clean(body.description, 3000),
+      posterUrl: cleanUrl(body.posterUrl),
+      streamUrl: cleanUrl(body.streamUrl) || null,
+      teraboxUrl,
+      tags,
+    };
+
     const movie = await prisma.cloudMoMovie.upsert({
       where: { slug },
-      update: {
-        title,
-        year: Number(year) || new Date().getFullYear(),
-        genre: genre || 'General',
-        duration: duration || '1h 30m',
-        description: description || '',
-        posterUrl: posterUrl || '',
-        trailerUrl: trailerUrl || null,
-        streamUrl: streamUrl || null,
-        teraboxUrl,
-        tags: Array.isArray(tags) ? tags : [],
-      },
-      create: {
-        slug,
-        title,
-        year: Number(year) || new Date().getFullYear(),
-        genre: genre || 'General',
-        duration: duration || '1h 30m',
-        description: description || '',
-        posterUrl: posterUrl || '',
-        trailerUrl: trailerUrl || null,
-        streamUrl: streamUrl || null,
-        teraboxUrl,
-        tags: Array.isArray(tags) ? tags : [],
-      },
+      update: data,
+      create: { slug, ...data },
     });
 
     return NextResponse.json({ movie }, { status: 201 });
