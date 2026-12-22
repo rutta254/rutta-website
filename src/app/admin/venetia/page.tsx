@@ -7,34 +7,49 @@ import {
   CATEGORY_LABELS,
   DEFAULT_VENETIA_LISTINGS,
   VENETIA_CATEGORIES,
+  VENETIA_STORAGE_KEY,
   type VenetiaCategory,
   type VenetiaListing,
   type VenetiaPlatform,
 } from '@/lib/venetiaCatalog';
 
-const STORAGE_KEY = 'venesia_listings_v1';
 const ALL_PLATFORMS: VenetiaPlatform[] = ['Android', 'iOS', 'Windows', 'macOS', 'Web'];
 const ADMIN_COLORS = ['#020617', '#1e1b4b', '#312e81'];
 
 export default function AdminVenetiaPage() {
-  const [adminMode, setAdminMode] = useState<'venetia' | 'cloudmo'>('venetia');
+  const [adminToggle, setAdminToggle] = useState<'cloudmo' | 'venetia'>('venetia');
   const [listings, setListings] = useState<VenetiaListing[]>(DEFAULT_VENETIA_LISTINGS);
   const [selectedId, setSelectedId] = useState<string>(DEFAULT_VENETIA_LISTINGS[0].id);
 
   const [category, setCategory] = useState<VenetiaCategory>('apps');
   const [name, setName] = useState('');
-  const [logo, setLogo] = useState('✨');
-  const [priceKes, setPriceKes] = useState('500');
-  const [billing, setBilling] = useState('Monthly');
+  const [logo, setLogo] = useState('✈️');
+  const [imageUrl, setImageUrl] = useState<string>('');
+  const [priceKes, setPriceKes] = useState('650');
+  const [billing, setBilling] = useState('Monthly seat');
   const [shortDesc, setShortDesc] = useState('');
   const [description, setDescription] = useState('');
   const [platforms, setPlatforms] = useState<VenetiaPlatform[]>(['Android', 'iOS']);
   const [installStepsText, setInstallStepsText] = useState('');
   const [savedNotice, setSavedNotice] = useState('');
 
+  const loadIntoForm = (item: VenetiaListing) => {
+    setSelectedId(item.id);
+    setCategory(item.category);
+    setName(item.name);
+    setLogo(item.logo);
+    setImageUrl(item.imageUrl ?? '');
+    setPriceKes(String(item.priceKes));
+    setBilling(item.billing);
+    setShortDesc(item.shortDesc);
+    setDescription(item.description);
+    setPlatforms(item.platforms);
+    setInstallStepsText(item.installSteps.join('\n'));
+  };
+
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
+      const saved = window.localStorage.getItem(VENETIA_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved) as VenetiaListing[];
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -49,17 +64,20 @@ export default function AdminVenetiaPage() {
     loadIntoForm(DEFAULT_VENETIA_LISTINGS[0]);
   }, []);
 
-  const loadIntoForm = (item: VenetiaListing) => {
-    setSelectedId(item.id);
-    setCategory(item.category);
-    setName(item.name);
-    setLogo(item.logo);
-    setPriceKes(String(item.priceKes));
-    setBilling(item.billing);
-    setShortDesc(item.shortDesc);
-    setDescription(item.description);
-    setPlatforms(item.platforms);
-    setInstallStepsText(item.installSteps.join('\n'));
+  const handleImageFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setSavedNotice('Pick an image under 2 MB so browser storage stays healthy.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setImageUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const togglePlatform = (platform: VenetiaPlatform) => {
@@ -70,11 +88,12 @@ export default function AdminVenetiaPage() {
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    const slug = name
-      .toLowerCase()
-      .trim()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '') || `item-${Date.now()}`;
+    const slug =
+      name
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '') || `item-${Date.now()}`;
 
     const updatedItem: VenetiaListing = {
       id: selectedId || `venetia-${Date.now()}`,
@@ -82,6 +101,7 @@ export default function AdminVenetiaPage() {
       category,
       name: name.trim(),
       logo: logo.trim() || '✨',
+      imageUrl: imageUrl.trim() || null,
       priceKes: Math.max(0, Number(priceKes) || 0),
       billing: billing.trim() || 'Seat',
       shortDesc: shortDesc.trim(),
@@ -91,7 +111,7 @@ export default function AdminVenetiaPage() {
         .split('\n')
         .map((line) => line.trim())
         .filter(Boolean),
-      deliveryNote: 'Delivered to buyer WhatsApp, Email, or Telegram.',
+      deliveryNote: 'Delivered to WhatsApp, Telegram username, or Email.',
     };
 
     const next = listings.some((item) => item.id === updatedItem.id)
@@ -100,8 +120,8 @@ export default function AdminVenetiaPage() {
 
     setListings(next);
     setSelectedId(updatedItem.id);
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    setSavedNotice(`Saved "${updatedItem.name}" under /mr-universe/venetia/${updatedItem.category}.`);
+    window.localStorage.setItem(VENETIA_STORAGE_KEY, JSON.stringify(next));
+    setSavedNotice(`Saved "${updatedItem.name}" under Venetia (${CATEGORY_LABELS[category].title}).`);
   };
 
   return (
@@ -116,7 +136,7 @@ export default function AdminVenetiaPage() {
         accent="amber"
         backHref="/admin"
         backLabel="Admin Hub"
-        cta={{ href: '/mr-universe/venetia', label: 'View Venetia' }}
+        cta={{ href: '/mr-universe/venetia/apps', label: 'View Venetia Apps' }}
       />
 
       <main
@@ -128,48 +148,48 @@ export default function AdminVenetiaPage() {
         <div className="max-w-6xl mx-auto space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <h1 className="text-2xl sm:text-4xl font-black text-white">
-              Mr. Universe <span className="text-amber-400">Admin Toggles</span>
+              Mr. Universe <span className="text-amber-400">Admin Home</span>
             </h1>
 
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => setAdminMode('cloudmo')}
+                onClick={() => setAdminToggle('cloudmo')}
                 className={`px-4 py-2 rounded-xl text-xs font-extrabold border cursor-pointer ${
-                  adminMode === 'cloudmo'
+                  adminToggle === 'cloudmo'
                     ? 'bg-amber-400 text-slate-950 border-amber-300'
                     : 'bg-black/30 text-white border-white/15'
                 }`}
               >
-                CloudMo
+                CloudMo Admin
               </button>
               <button
                 type="button"
-                onClick={() => setAdminMode('venetia')}
+                onClick={() => setAdminToggle('venetia')}
                 className={`px-4 py-2 rounded-xl text-xs font-extrabold border cursor-pointer ${
-                  adminMode === 'venetia'
+                  adminToggle === 'venetia'
                     ? 'bg-amber-400 text-slate-950 border-amber-300'
                     : 'bg-black/30 text-white border-white/15'
                 }`}
               >
-                Venetia
+                Venetia Admin
               </button>
             </div>
           </div>
 
-          {adminMode === 'cloudmo' ? (
+          {adminToggle === 'cloudmo' ? (
             <section className="rounded-2xl bg-black/35 border border-white/15 p-6 flex flex-wrap items-center justify-between gap-4">
               <div>
-                <h2 className="text-lg font-black text-white">CloudMo Movie Manager</h2>
+                <h2 className="text-lg font-black text-white">CloudMo Admin Home</h2>
                 <p className="text-xs text-white/70">
-                  Manage movies, posters, trailers, and stream sources in the dedicated console.
+                  Manage streaming titles, posters, and viewer requests.
                 </p>
               </div>
               <a
                 href="/admin/mr-universe"
                 className="px-4 py-2.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold"
               >
-                Open CloudMo Admin &rarr;
+                Open CloudMo Console &rarr;
               </a>
             </section>
           ) : (
@@ -194,13 +214,13 @@ export default function AdminVenetiaPage() {
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Item name"
+                    placeholder="App / item name"
                     className="rounded-xl bg-slate-950/80 border border-white/15 px-3 py-2 text-xs text-white"
                   />
                   <input
                     value={logo}
                     onChange={(e) => setLogo(e.target.value)}
-                    placeholder="Logo emoji"
+                    placeholder="Fallback emoji"
                     className="rounded-xl bg-slate-950/80 border border-white/15 px-3 py-2 text-xs text-white"
                   />
                 </div>
@@ -220,10 +240,30 @@ export default function AdminVenetiaPage() {
                   />
                 </div>
 
+                <div className="rounded-xl bg-slate-950/70 border border-white/15 p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="text-xs font-bold text-amber-300">
+                      Upload App Image (or paste URL)
+                    </label>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageFile}
+                      className="text-[11px] text-white/80"
+                    />
+                  </div>
+                  <input
+                    value={imageUrl}
+                    onChange={(e) => setImageUrl(e.target.value)}
+                    placeholder="https://... or uploaded image data"
+                    className="w-full rounded-xl bg-slate-950/80 border border-white/15 px-3 py-2 text-xs text-white"
+                  />
+                </div>
+
                 <input
                   value={shortDesc}
                   onChange={(e) => setShortDesc(e.target.value)}
-                  placeholder="Short card summary"
+                  placeholder="Short card description"
                   className="w-full rounded-xl bg-slate-950/80 border border-white/15 px-3 py-2 text-xs text-white"
                 />
 
@@ -267,7 +307,7 @@ export default function AdminVenetiaPage() {
                   type="submit"
                   className="w-full rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 py-2.5 text-xs font-extrabold cursor-pointer"
                 >
-                  Save Venetia Listing
+                  Save Venetia App
                 </button>
 
                 {savedNotice && (
@@ -283,13 +323,14 @@ export default function AdminVenetiaPage() {
                   onClick={() => {
                     setSelectedId(`venetia-${Date.now()}`);
                     setName('');
+                    setImageUrl('');
                     setShortDesc('');
                     setDescription('');
                     setInstallStepsText('');
                   }}
                   className="w-full rounded-xl bg-white/10 hover:bg-white/15 py-2 text-xs font-bold cursor-pointer"
                 >
-                  + New Listing
+                  + New Venetia App
                 </button>
 
                 {listings.map((item) => (
