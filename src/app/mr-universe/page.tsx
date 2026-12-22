@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
 import { FaCloud, FaFilm } from 'react-icons/fa6';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
@@ -10,8 +9,6 @@ import SiteFooter from '@/components/SiteFooter';
 const MU_COLORS = ['#020617', '#2a1604', '#451a03'];
 
 export default function MrUniverseClientPage() {
-  const [venetiaSelected, setVenetiaSelected] = useState(false);
-
   return (
     <div
       className="min-h-screen flex flex-col text-slate-100 overflow-x-hidden"
@@ -61,34 +58,22 @@ export default function MrUniverseClientPage() {
               </span>
             </Link>
 
-            {/* Venetia: toggle for now */}
-            <button
-              type="button"
-              onClick={() => setVenetiaSelected((v) => !v)}
-              aria-pressed={venetiaSelected}
-              className={`rounded-2xl border p-7 flex flex-col items-center text-center gap-3 transition cursor-pointer backdrop-blur-sm hover:-translate-y-1 ${
-                venetiaSelected
-                  ? 'bg-amber-500/15 border-amber-400 text-white shadow-lg shadow-amber-500/10'
-                  : 'bg-black/25 border-white/10 text-slate-200 hover:border-amber-400/60'
-              }`}
+            {/* Venetia: opens the dedicated storefront */}
+            <Link
+              href="/mr-universe/venetia"
+              className="rounded-2xl border p-7 flex flex-col items-center text-center gap-3 transition bg-black/25 border-white/10 backdrop-blur-sm text-slate-200 hover:border-amber-400 hover:-translate-y-1 hover:shadow-lg hover:shadow-amber-500/10"
             >
               <span className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-400 text-xl">
                 <FaCloud />
               </span>
               <span className="text-lg font-black text-white">Venetia</span>
               <span className="text-xs text-white/65">
-                Cloud engineering, market/FX alerts &amp; bot routing toggle.
+                Cloud shop for files, writing tools, and authorized seat access.
               </span>
-              <span
-                className={`text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full border ${
-                  venetiaSelected
-                    ? 'bg-amber-400 text-slate-950 border-amber-300'
-                    : 'bg-slate-950/70 border-white/10 text-slate-200'
-                }`}
-              >
-                {venetiaSelected ? 'Selected' : 'Toggle'}
+              <span className="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-slate-950/70 border border-white/10 text-amber-300">
+                Open Shop &rarr;
               </span>
-            </button>
+            </Link>
           </section>
         </div>
       </main>
