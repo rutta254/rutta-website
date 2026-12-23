@@ -27,15 +27,21 @@ const PAGE_SIZE = 3;
 const SOCIAL_LINKS = [
   {
     label: 'Instagram',
-    href: process.env.NEXT_PUBLIC_RUTA_INSTAGRAM_URL || 'https://www.instagram.com/',
+    href:
+      process.env.NEXT_PUBLIC_RUTA_INSTAGRAM_URL ||
+      'https://www.instagram.com/ruttamadeit?avpt=MTRtNjR5em15YmV3bg==',
   },
   {
     label: 'TikTok',
-    href: process.env.NEXT_PUBLIC_RUTA_TIKTOK_URL || 'https://www.tiktok.com/',
+    href:
+      process.env.NEXT_PUBLIC_RUTA_TIKTOK_URL ||
+      'https://www.tiktok.com/@ruttamadeit',
   },
   {
     label: 'YouTube',
-    href: process.env.NEXT_PUBLIC_RUTA_YOUTUBE_URL || 'https://www.youtube.com/',
+    href:
+      process.env.NEXT_PUBLIC_RUTA_YOUTUBE_URL ||
+      'https://www.youtube.com/@ruttamadeit',
   },
 ];
 
@@ -47,7 +53,7 @@ const FALLBACK_ITEMS: PortfolioItem[] = [
     role: 'Directed • Shot • Edited',
     year: 'Since 2020',
     summary: 'Performance framing and edit pacing from the music archive.',
-    youtubeUrl: 'https://www.youtube.com/',
+    youtubeUrl: 'https://www.youtube.com/@ruttamadeit',
     aspectRatio: '16:9',
     accentTag: 'YouTube',
   },
@@ -59,7 +65,7 @@ const FALLBACK_ITEMS: PortfolioItem[] = [
     year: '3 Eps Produced',
     summary: 'Three episodes produced in total; open on YouTube or read the script.',
     scriptText: 'INT. STUDIO - NIGHT\nScene beats, camera blocking, and dialogue notes.',
-    youtubeUrl: 'https://www.youtube.com/',
+    youtubeUrl: 'https://www.youtube.com/@ruttamadeit',
     aspectRatio: '16:9',
     accentTag: 'Series + Script',
   },
@@ -70,8 +76,8 @@ const FALLBACK_ITEMS: PortfolioItem[] = [
     role: 'Mobile Photographer',
     year: 'Archive',
     summary: 'Phone-captured still focused on light, contrast, and framing.',
-    location: 'Nairobi, Kenya',
-    taggedPeople: ['@rutamadeit'],
+    location: 'Koma Rock, Nairobi',
+    taggedPeople: ['@ruttamadeit'],
     aspectRatio: '3:4',
     accentTag: '3:4 Still',
   },
