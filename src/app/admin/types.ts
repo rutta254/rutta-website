@@ -50,6 +50,7 @@ export type AdminSlideItem = {
   title: string;
   subtitle: string;
   href: string;
+  adminHref?: string;
   accentCard: string;
   accentBadge: string;
   accentText: string;
@@ -110,8 +111,9 @@ export const ADMIN_SLIDES: AdminSlideItem[] = [
   {
     id: 'art4u',
     title: 'Art4U',
-    subtitle: 'Curated artworks, prints & creative commissions',
-    href: '/art4u',
+    subtitle: 'Curated artworks, music videos, series & stills (Ruta Made It)',
+    href: '/art-for-you',
+    adminHref: '/admin/art-for-you',
     accentCard: 'border-rose-500/30 hover:border-rose-400',
     accentBadge: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
     accentText: 'text-rose-400',
