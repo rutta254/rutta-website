@@ -175,7 +175,7 @@ model CloudMoMovie {
   updatedAt   DateTime        @updatedAt
   progress    WatchProgress[]
   bookmarks   MovieBookmark[]
-  trailerUrl String?
+  trailerUrl  String?
 }
 
 model WatchProgress {
@@ -248,4 +248,38 @@ model MerakiMessage {
   item        MerakiItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
 
   @@index([itemId, createdAt])
+}
+
+model VenetiaListing {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  category     String   // "apps" | "accounts" | "documents" | "writing" | "forex" | "cloud"
+  name         String
+  logo         String   @default("⚡")
+  imageUrl     String?  @db.Text
+  priceKes     Int      @default(0)
+  billing      String   @default("Monthly seat")
+  shortDesc    String
+  description  String   @db.Text
+  platforms    String[] @default([])
+  installSteps String[] @default([])
+  deliveryNote String   @default("Delivered to WhatsApp, Telegram username, or Email.")
+  active       Boolean  @default(true)
+  updatedAt    DateTime @updatedAt
+  createdAt    DateTime @default(now())
+
+  @@index([category, active])
+}
+
+model VenetiaChatMessage {
+  id          String   @id @default(cuid())
+  threadId    String
+  listingSlug String
+  sender      String   // "buyer" | "admin"
+  senderName  String
+  text        String   @db.Text
+  createdAt   DateTime @default(now())
+
+  @@index([threadId, createdAt])
+  @@index([listingSlug, createdAt])
 }
