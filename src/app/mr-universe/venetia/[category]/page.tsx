@@ -9,13 +9,13 @@ import {
   CATEGORY_LABELS,
   DEFAULT_VENETIA_LISTINGS,
   VENETIA_CATEGORIES,
+  VENETIA_STORAGE_KEY,
   type VenetiaCategory,
   type VenetiaListing,
 } from '@/lib/venetiaCatalog';
 
 const PAGE_SIZE = 6;
-const VENESIA_COLORS = ['#020617', '#1e1b4b', '#312e81'];
-const STORAGE_KEY = 'venesia_listings_v1';
+const VENETIA_COLORS = ['#020617', '#1e1b4b', '#312e81'];
 
 export default function VenetiaCategoryPage() {
   const params = useParams<{ category: string }>();
@@ -28,18 +28,46 @@ export default function VenetiaCategoryPage() {
   const [page, setPage] = useState(1);
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as VenetiaListing[];
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setListings(parsed);
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const res = await fetch(
+          `/api/venetia/listings?category=${encodeURIComponent(category)}`,
+          { cache: 'no-store' }
+        );
+        if (res.ok) {
+          const data = await res.json();
+          if (!cancelled && Array.isArray(data.listings) && data.listings.length > 0) {
+            setListings(data.listings);
+            return;
+          }
         }
+      } catch {
+        // Fallback to localStorage below
       }
-    } catch {
-      // Ignore storage read errors and keep defaults
+
+      try {
+        const saved =
+          window.localStorage.getItem(VENETIA_STORAGE_KEY) ??
+          window.localStorage.getItem('venesia_listings_v1');
+        if (saved && !cancelled) {
+          const parsed = JSON.parse(saved) as VenetiaListing[];
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setListings(parsed);
+          }
+        }
+      } catch {
+        // Ignore storage read errors and keep defaults
+      }
     }
-  }, []);
+
+    setPage(1);
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [category]);
 
   const categoryItems = useMemo(
     () => listings.filter((item) => item.category === category),
@@ -58,11 +86,11 @@ export default function VenetiaCategoryPage() {
   return (
     <div
       className="min-h-screen flex flex-col text-slate-100 overflow-x-hidden"
-      style={{ backgroundColor: VENESIA_COLORS[0] }}
+      style={{ backgroundColor: VENETIA_COLORS[0] }}
     >
       <SiteHeader
-        initials="VC"
-        nameFirst="Venesia"
+        initials="VN"
+        nameFirst="Venetia"
         nameSecond={meta.title}
         accent="amber"
         backHref="/mr-universe/venetia"
@@ -72,7 +100,7 @@ export default function VenetiaCategoryPage() {
       <main
         className="flex-1 px-4 sm:px-8 py-10"
         style={{
-          background: `linear-gradient(to bottom, ${VENESIA_COLORS[0]}, ${VENESIA_COLORS[1]}, ${VENESIA_COLORS[2]})`,
+          background: `linear-gradient(to bottom, ${VENETIA_COLORS[0]}, ${VENETIA_COLORS[1]}, ${VENETIA_COLORS[2]})`,
         }}
       >
         <div className="max-w-6xl mx-auto space-y-8 page-in">
@@ -94,11 +122,22 @@ export default function VenetiaCategoryPage() {
                 className="aspect-[3/4] rounded-2xl bg-black/35 border border-white/15 hover:border-amber-400 p-5 flex flex-col justify-between transition"
               >
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-4xl" aria-hidden="true">
-                      {item.logo}
-                    </span>
-                    <span className="text-xs font-extrabold px-3 py-1 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30">
+                  <div className="flex items-center justify-between gap-2">
+                    {item.imageUrl ? (
+                      <img
+                        src={item.imageUrl}
+                        alt={item.name}
+                        className="w-12 h-12 rounded-xl object-cover border border-white/15 shrink-0"
+                      />
+                    ) : (
+                      <span
+                        className="w-12 h-12 rounded-xl bg-amber-400/15 border border-amber-400/30 flex items-center justify-center text-3xl shrink-0"
+                        aria-hidden="true"
+                      >
+                        {item.logo}
+                      </span>
+                    )}
+                    <span className="text-xs font-extrabold px-3 py-1 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30 shrink-0">
                       KES {item.priceKes.toLocaleString()}
                     </span>
                   </div>
@@ -119,7 +158,7 @@ export default function VenetiaCategoryPage() {
                   </div>
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-white/60">{item.billing}</span>
-                    <span className="font-bold text-amber-300">Open &rarr;</span>
+                    <span className="font-bold text-amber-300">Open &amp; Chat &rarr;</span>
                   </div>
                 </div>
               </Link>
@@ -163,7 +202,7 @@ export default function VenetiaCategoryPage() {
         </div>
       </main>
 
-      <SiteFooter name={`Venesia ${meta.title}`} background={VENESIA_COLORS[2]} />
+      <SiteFooter name={`Venetia ${meta.title}`} background={VENETIA_COLORS[2]} />
     </div>
   );
 }
