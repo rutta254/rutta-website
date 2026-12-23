@@ -67,7 +67,7 @@ export default function HayaStructuresHub() {
   useEffect(() => {
     const sync = () => {
       setActive(sectionFromHash());
-      window.scrollTo({ top: 0 });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     };
     sync();
     window.addEventListener('hashchange', sync);
@@ -79,52 +79,68 @@ export default function HayaStructuresHub() {
       <SiteHeader initials="HS" nameFirst="Haya" nameSecond="Structures" accent="sky" />
 
       {active && (
-        <nav className="sticky top-[53px] z-30 border-b border-slate-800 bg-slate-950/90 backdrop-blur">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex gap-2 overflow-x-auto">
-            <a href="#" className="shrink-0 px-4 py-2 text-sm text-slate-400 hover:text-white">
-              All sections
-            </a>
-            {SECTIONS.map((s) => (
+        <nav className="sticky top-[53px] z-30 border-b border-slate-800/70 bg-slate-950/85 backdrop-blur">
+          <div className="overflow-x-auto px-4 py-3">
+            <div className="mx-auto flex w-max gap-1 rounded-full border border-slate-800 bg-slate-900/60 p-1">
               <a
-                key={s.id}
-                href={`#${s.id}`}
-                aria-current={active === s.id ? 'page' : undefined}
-                className={`shrink-0 flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold ${
-                  active === s.id
-                    ? 'bg-sky-500 text-slate-950'
-                    : 'text-slate-300 hover:bg-slate-900'
-                }`}
+                href="#"
+                className="rounded-full px-4 py-2 text-sm text-slate-400 transition-colors hover:text-white"
               >
-                <Icon path={s.icon} className="w-4 h-4" />
-                {s.name}
+                Overview
               </a>
-            ))}
-          </div>
-        </nav>
-      )}
-
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-8">
-        {!active ? (
-          <div className="space-y-8 py-6">
-            <div className="max-w-2xl space-y-3">
-              <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-white">
-                Haya Structures
-              </h1>
-              <p className="text-base text-slate-400">
-                Structural engineering tools, advice and project work in one place.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {SECTIONS.map((s) => (
                 <a
                   key={s.id}
                   href={`#${s.id}`}
-                  className="group rounded-2xl border border-slate-800 bg-slate-900 p-6 sm:p-8 hover:border-sky-400 focus-visible:border-sky-400 transition-colors"
+                  aria-current={active === s.id ? 'page' : undefined}
+                  className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-all duration-300 ${
+                    active === s.id
+                      ? 'bg-sky-500 text-slate-950 shadow-lg shadow-sky-500/30'
+                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  }`}
                 >
-                  <Icon path={s.icon} className="w-10 h-10 text-sky-400" />
+                  <Icon path={s.icon} className="h-4 w-4" />
+                  {s.name}
+                </a>
+              ))}
+            </div>
+          </div>
+        </nav>
+      )}
+
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
+        {!active ? (
+          <div className="page-in relative flex min-h-[70vh] flex-col items-center justify-center gap-12 py-10 text-center">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(ellipse at 50% 30%, rgba(14,165,233,0.14), transparent 65%)',
+              }}
+            />
+
+            <div className="relative max-w-3xl space-y-4">
+              <h1 className="text-4xl font-black tracking-tight text-white sm:text-6xl">
+                Build with <span className="text-sky-400">confidence</span>
+              </h1>
+              <p className="text-base text-slate-400 sm:text-lg">
+                Structural engineering tools, advice and project work in one place.
+              </p>
+            </div>
+
+            <div className="relative grid w-full max-w-6xl grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {SECTIONS.map((s) => (
+                <a
+                  key={s.id}
+                  href={`#${s.id}`}
+                  className="group flex flex-col items-center rounded-3xl border border-slate-800 bg-slate-900/70 p-8 transition-all duration-300 hover:-translate-y-2 hover:border-sky-400 hover:shadow-2xl hover:shadow-sky-500/20 focus-visible:-translate-y-2 focus-visible:border-sky-400"
+                >
+                  <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-sky-500/10 text-sky-400 transition-colors duration-300 group-hover:bg-sky-500 group-hover:text-slate-950">
+                    <Icon path={s.icon} className="h-8 w-8" />
+                  </span>
                   <h2 className="mt-5 text-xl font-extrabold text-white">{s.name}</h2>
-                  <p className="mt-1 text-sm text-slate-400">{s.text}</p>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-400">{s.text}</p>
                 </a>
               ))}
             </div>

@@ -1,4 +1,8 @@
-export type SupportType = 'simply_supported' | 'cantilever';
+// Beam analysis (Euler-Bernoulli, constant EI).
+// Units: m, kN, kN/m, kNm, E in Pa, I in m^4, deflection in mm (negative = down).
+// Sagging bending moment is positive. Applied moments are positive clockwise.
+
+export type SupportType = 'simply_supported' | 'cantilever' | 'fixed_fixed' | 'propped_cantilever';
 
 export interface BeamPointLoad {
   type: 'point';
@@ -13,7 +17,21 @@ export interface BeamUDL {
   end: number;
 }
 
-export type BeamLoad = BeamPointLoad | BeamUDL;
+// Rises from zero at "start" to "intensity" at "end"
+export interface BeamTriangularLoad {
+  type: 'triangular';
+  intensity: number;
+  start: number;
+  end: number;
+}
+
+export interface BeamMomentLoad {
+  type: 'moment';
+  magnitude: number;
+  position: number;
+}
+
+export type BeamLoad = BeamPointLoad | BeamUDL | BeamTriangularLoad | BeamMomentLoad;
 
 export interface BeamAnalysisRequest {
   element_type: 'beam';
@@ -37,6 +55,8 @@ export interface BeamAnalysisResult {
   reactions: {
     R_A: number;
     R_B: number;
+    M_A: number;
+    M_B: number;
   };
   critical_values: {
     max_shear_force: number;
@@ -57,7 +77,7 @@ export interface BeamAnalysisResult {
 
 const DEFAULT_MODULUS = 210e9;
 const DEFAULT_MOI = 8.3e-5;
-const DEFAULT_POINTS = 101;
+const SEGMENTS = 200;
 
 function assertNumber(value: unknown, name: string): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
@@ -66,186 +86,162 @@ function assertNumber(value: unknown, name: string): number {
   return value;
 }
 
-function normalizeBeamLoad(load: unknown, span: number): BeamLoad {
-  if (typeof load !== 'object' || load === null || !('type' in load)) {
-    throw new Error('Beam load must be an object with a valid type');
-  }
-
-  const typedLoad = load as { type: string };
-
-  if (typedLoad.type === 'point') {
-    const pointLoad = load as BeamPointLoad;
-    const magnitude = assertNumber(pointLoad.magnitude, 'Point load magnitude');
-    const position = assertNumber(pointLoad.position, 'Point load position');
-
+function normalizeBeamLoad(load: BeamLoad, span: number): BeamLoad {
+  if (load.type === 'point' || load.type === 'moment') {
+    const magnitude = assertNumber(load.magnitude, 'Load magnitude');
+    const position = assertNumber(load.position, 'Load position');
     if (position < 0 || position > span) {
-      throw new Error('Point load position must fall on the beam span');
+      throw new Error('Load position must be on the beam');
     }
-
-    return {
-      type: 'point',
-      magnitude,
-      position,
-    };
+    return { type: load.type, magnitude, position };
   }
 
-  if (typedLoad.type === 'udl') {
-    const udl = load as BeamUDL;
-    const intensity = assertNumber(udl.intensity, 'UDL intensity');
-    const start = assertNumber(udl.start, 'UDL start');
-    const end = assertNumber(udl.end, 'UDL end');
-
+  if (load.type === 'udl' || load.type === 'triangular') {
+    const intensity = assertNumber(load.intensity, 'Load intensity');
+    const start = assertNumber(load.start, 'Load start');
+    const end = assertNumber(load.end, 'Load end');
     if (start < 0 || end > span || start >= end) {
-      throw new Error('UDL must have a valid start/end range inside the span');
+      throw new Error('Distributed load must start and end inside the span');
     }
-
-    return {
-      type: 'udl',
-      intensity,
-      start,
-      end,
-    };
+    return { type: load.type, intensity, start, end };
   }
 
-  throw new Error(`Unsupported beam load type: ${typedLoad.type}`);
+  throw new Error('Unsupported beam load type');
 }
 
-function computeBeamReactions(
-  support: SupportType,
-  span: number,
-  loads: BeamLoad[],
-): { R_A: number; R_B: number; total_load: number } {
-  const totalLoad = loads.reduce((sum, load) => {
-    if (load.type === 'point') {
-      return sum + load.magnitude;
-    }
-    return sum + load.intensity * (load.end - load.start);
-  }, 0);
+const FACTORIAL = [1, 1, 2, 6, 24, 120];
 
-  if (support === 'cantilever') {
-    return {
-      total_load: totalLoad,
-      R_A: totalLoad,
-      R_B: 0,
-    };
-  }
-
-  const momentAboutB = loads.reduce((sum, load) => {
-    if (load.type === 'point') {
-      return sum + load.magnitude * (span - load.position);
-    }
-    const loadLength = load.end - load.start;
-    const total = load.intensity * loadLength;
-    const centroid = load.start + loadLength / 2;
-    return sum + total * (span - centroid);
-  }, 0);
-
-  const R_A = momentAboutB / span;
-  return {
-    total_load: totalLoad,
-    R_A,
-    R_B: totalLoad - R_A,
-  };
+// Macaulay bracket <x - a>^n / n!
+function bracket(x: number, a: number, n: number): number {
+  return x < a ? 0 : Math.pow(x - a, n) / FACTORIAL[n];
 }
 
-function shearAtX(x: number, support: SupportType, reactions: { R_A: number; R_B: number }, loads: BeamLoad[]): number {
-  let shear = reactions.R_A;
-
+// Effect of the loads to the left of x.
+// order 0 = shear, 1 = moment, 2 = slope term, 3 = deflection term
+function loadTerm(loads: BeamLoad[], x: number, order: 0 | 1 | 2 | 3): number {
+  let total = 0;
   for (const load of loads) {
     if (load.type === 'point') {
-      if (x >= load.position) {
-        shear -= load.magnitude;
-      }
+      total += load.magnitude * bracket(x, load.position, order);
+    } else if (load.type === 'moment') {
+      if (order > 0) total -= load.magnitude * bracket(x, load.position, order - 1);
     } else {
-      if (x > load.start) {
-        const loadedLength = Math.min(x, load.end) - load.start;
-        if (loadedLength > 0) {
-          shear -= load.intensity * loadedLength;
-        }
-      }
+      const w1 = load.type === 'udl' ? load.intensity : 0;
+      const w2 = load.intensity;
+      const k = (w2 - w1) / (load.end - load.start);
+      total +=
+        w1 * bracket(x, load.start, order + 1) +
+        k * bracket(x, load.start, order + 2) -
+        w2 * bracket(x, load.end, order + 1) -
+        k * bracket(x, load.end, order + 2);
     }
   }
-
-  return Number(shear.toFixed(6));
+  return total;
 }
 
-function integrateArray(values: number[], dx: number): number[] {
-  const result: number[] = [0];
-  for (let i = 1; i < values.length; i += 1) {
-    result[i] = result[i - 1] + 0.5 * (values[i - 1] + values[i]) * dx;
-  }
-  return result;
-}
-
-function computeDeflection(
-  bendingMoment: number[], span: number, modulus: number, momentOfInertia: number,
-): number[] {
-  const dx = span / (bendingMoment.length - 1);
-  const curvature = bendingMoment.map((m) => m / (modulus * momentOfInertia));
-  const slope = integrateArray(curvature, dx);
-  const deflection = integrateArray(slope, dx);
-
-  if (deflection.length < 2) {
-    return deflection.map((w) => Number((w * 1000).toFixed(6)));
-  }
-
-  const wL = deflection[deflection.length - 1];
-  const corrected = deflection.map((w, index) => {
-    const x = dx * index;
-    return w - (wL / span) * x;
-  });
-
-  return corrected.map((value) => Number((value * 1000).toFixed(6)));
+function round(value: number): number {
+  const r = Number(value.toFixed(6));
+  return r === 0 ? 0 : r;
 }
 
 export function analyzeBeam(request: BeamAnalysisRequest): BeamAnalysisResult {
-  const span = assertNumber(request.span, 'Beam span');
-  if (span <= 0) {
-    throw new Error('Beam span must be greater than zero');
-  }
+  const L = assertNumber(request.span, 'Beam span');
+  if (L <= 0) throw new Error('Beam span must be greater than zero');
 
   if (!Array.isArray(request.loads) || request.loads.length === 0) {
-    throw new Error('Beam analysis requires at least one load definition');
+    throw new Error('Add at least one load');
   }
 
-  const loads = request.loads.map((load) => normalizeBeamLoad(load, span));
-  const materialModulus = request.material?.modulus ?? DEFAULT_MODULUS;
-  const momentOfInertia = request.section?.moment_of_inertia ?? DEFAULT_MOI;
+  const loads = request.loads.map((load) => normalizeBeamLoad(load, L));
+  const E = request.material?.modulus ?? DEFAULT_MODULUS;
+  const I = request.section?.moment_of_inertia ?? DEFAULT_MOI;
+  if (!(E > 0) || !(I > 0)) throw new Error('E and I must be greater than zero');
 
-  const reactions = computeBeamReactions(request.support, span, loads);
-  const points = DEFAULT_POINTS;
-  const dx = span / (points - 1);
-  const x_coords = Array.from({ length: points }, (_, i) => Number((dx * i).toFixed(4)));
+  const totalLoad = loads.reduce((sum, load) => {
+    if (load.type === 'point') return sum + load.magnitude;
+    if (load.type === 'udl') return sum + load.intensity * (load.end - load.start);
+    if (load.type === 'triangular') return sum + 0.5 * load.intensity * (load.end - load.start);
+    return sum;
+  }, 0);
 
-  const shear_force = x_coords.map((x) => shearAtX(x, request.support, reactions, loads));
-  const bending_moment = integrateArray(shear_force, dx).map((value) => Number(value.toFixed(6)));
+  const ML = loadTerm(loads, L, 1);
+  const S1 = loadTerm(loads, L, 2);
+  const S2 = loadTerm(loads, L, 3);
 
-  const deflection_mm = computeDeflection(bending_moment, span, materialModulus, momentOfInertia);
+  // R0 and M0 are the shear and moment at the left end; C1 is the slope there times EI
+  let R0 = 0;
+  let M0 = 0;
+  let C1 = 0;
+
+  switch (request.support) {
+    case 'simply_supported':
+      R0 = ML / L;
+      C1 = (S2 - (R0 * L ** 3) / 6) / L;
+      break;
+    case 'cantilever':
+      R0 = totalLoad;
+      M0 = ML - R0 * L;
+      break;
+    case 'fixed_fixed': {
+      const det = -(L ** 4) / 12;
+      M0 = (S1 * (L ** 3 / 6) - S2 * (L ** 2 / 2)) / det;
+      R0 = (L * S2 - (L ** 2 / 2) * S1) / det;
+      break;
+    }
+    case 'propped_cantilever': {
+      const det = -(L ** 3) / 3;
+      M0 = (ML * (L ** 3 / 6) - L * S2) / det;
+      R0 = (S2 - (L ** 2 / 2) * ML) / det;
+      break;
+    }
+    default:
+      throw new Error('Unsupported support type');
+  }
+
+  // Even points, plus both sides of every load so jumps show correctly
+  const points = new Set<number>();
+  for (let i = 0; i <= SEGMENTS; i++) points.add((L * i) / SEGMENTS);
+  for (const load of loads) {
+    const edges = 'position' in load ? [load.position] : [load.start, load.end];
+    for (const a of edges) {
+      points.add(a);
+      if (a > 0) points.add(a - 1e-9);
+    }
+  }
+  const xs = [...points].sort((a, b) => a - b);
+
+  const shear = xs.map((x) => R0 - loadTerm(loads, x, 0));
+  const moment = xs.map((x) => M0 + R0 * x - loadTerm(loads, x, 1));
+  const deflection = xs.map((x) => {
+    const EIv = C1 * x + (M0 * x ** 2) / 2 + (R0 * x ** 3) / 6 - loadTerm(loads, x, 3);
+    return ((EIv * 1000) / (E * I)) * 1000; // mm
+  });
+
+  const maxAbs = (values: number[]) => round(Math.max(...values.map(Math.abs)));
+  const fixedAtB = request.support === 'fixed_fixed';
 
   return {
     element_type: 'beam',
-    span,
+    span: L,
     support: request.support,
     loads,
-    total_load: reactions.total_load,
+    total_load: round(totalLoad),
     reactions: {
-      R_A: Number(reactions.R_A.toFixed(6)),
-      R_B: Number(reactions.R_B.toFixed(6)),
+      R_A: round(R0),
+      R_B: request.support === 'cantilever' ? 0 : round(totalLoad - R0),
+      M_A: round(M0),
+      M_B: fixedAtB ? round(M0 + R0 * L - ML) : 0,
     },
     critical_values: {
-      max_shear_force: Number(Math.max(...shear_force.map(Math.abs)).toFixed(6)),
-      max_bending_moment: Number(Math.max(...bending_moment.map(Math.abs)).toFixed(6)),
-      max_deflection_mm: deflection_mm.length > 0 ? Number(Math.max(...deflection_mm.map(Math.abs)).toFixed(6)) : null,
+      max_shear_force: maxAbs(shear),
+      max_bending_moment: maxAbs(moment),
+      max_deflection_mm: maxAbs(deflection),
     },
-    x_coords,
-    shear_force,
-    bending_moment,
-    deflection_mm,
-    material: {
-      modulus: materialModulus,
-    },
-    section: {
-      moment_of_inertia: momentOfInertia,
-    },
+    x_coords: xs.map(round),
+    shear_force: shear.map(round),
+    bending_moment: moment.map(round),
+    deflection_mm: deflection.map(round),
+    material: { modulus: E },
+    section: { moment_of_inertia: I },
   };
 }
