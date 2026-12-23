@@ -4,150 +4,130 @@ import { useEffect, useMemo, useState } from 'react';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 
-type MediaKind = 'all' | 'video' | 'series' | 'stills';
+type MediaKind = 'video' | 'series' | 'stills';
 
 type PortfolioItem = {
   id: string;
   title: string;
-  kind: Exclude<MediaKind, 'all'>;
+  kind: MediaKind;
   role: string;
   year: string;
   summary: string;
-  youtubeUrl?: string;
-  imageUrl?: string;
+  scriptText?: string | null;
+  location?: string | null;
+  taggedPeople?: string[];
+  youtubeUrl?: string | null;
+  imageUrl?: string | null;
+  aspectRatio?: '16:9' | '9:16' | '3:4' | string;
   accentTag: string;
 };
 
-const STORAGE_KEY = 'art_for_you_portfolio_v1';
-
-const INSTAGRAM_URL =
-  process.env.NEXT_PUBLIC_RUTA_INSTAGRAM_URL || 'https://www.instagram.com/';
-const TIKTOK_URL =
-  process.env.NEXT_PUBLIC_RUTA_TIKTOK_URL || 'https://www.tiktok.com/';
-const YOUTUBE_URL =
-  process.env.NEXT_PUBLIC_RUTA_YOUTUBE_URL || 'https://www.youtube.com/';
-
-const DEFAULT_ITEMS: PortfolioItem[] = [
+const SOCIAL_LINKS = [
   {
-    id: 'series-ep-1-3',
-    title: 'Original Series — Episodes 1–3',
-    kind: 'series',
-    role: 'Writer • Director • DP • Editor',
-    year: 'Active Cut',
-    summary:
-      'Written, shot, directed, and cut as a three-episode run—proof of pacing, narrative framing, and hands-on post-production.',
-    accentTag: '3 Episodes Produced',
+    label: 'Instagram',
+    href: process.env.NEXT_PUBLIC_RUTA_INSTAGRAM_URL || 'https://www.instagram.com/',
   },
   {
-    id: 'music-visuals-2020',
-    title: 'Music Production & Visuals Archive',
-    kind: 'video',
-    role: 'Videographer & Editor',
-    year: 'Since 2020',
-    summary:
-      'Performance visuals, cuts, and transitions built inside the music scene—turning tight budgets and fast turnarounds into watchable frames.',
-    accentTag: 'Since 2020',
+    label: 'TikTok',
+    href: process.env.NEXT_PUBLIC_RUTA_TIKTOK_URL || 'https://www.tiktok.com/',
   },
   {
-    id: 'mobile-stills-01',
-    title: 'Phone-Frame Stills & Location Studies',
-    kind: 'stills',
-    role: 'Mobile Photographer',
-    year: 'Current',
-    summary:
-      'Candid portraits, shadow studies, and scouting frames captured straight on mobile while keeping the lens sharp between shoots.',
-    accentTag: 'Mobile Stills',
+    label: 'YouTube',
+    href: process.env.NEXT_PUBLIC_RUTA_YOUTUBE_URL || 'https://www.youtube.com/',
   },
 ];
 
-function toYouTubeEmbedUrl(raw?: string): string | null {
-  if (!raw?.trim()) return null;
+const FALLBACK_ITEMS: PortfolioItem[] = [
+  {
+    id: 'mv-1',
+    title: 'Music Visual Cut — Session Archive',
+    kind: 'video',
+    role: 'Directed • Shot • Edited',
+    year: 'Since 2020',
+    summary: 'Performance framing and edit pacing from music production work.',
+    youtubeUrl: 'https://www.youtube.com/',
+    aspectRatio: '16:9',
+    accentTag: 'YouTube 16:9',
+  },
+  {
+    id: 'series-ep1',
+    title: 'Series — Single Featured Episode',
+    kind: 'series',
+    role: 'Writer • Director • Editor',
+    year: '3 Eps Produced',
+    summary: 'Three episodes produced in total; single public episode linked with script notes.',
+    scriptText: 'INT. STUDIO - NIGHT\nScene beats, camera blocking, and dialogue notes.',
+    youtubeUrl: 'https://www.youtube.com/',
+    aspectRatio: '16:9',
+    accentTag: 'Episode + Script',
+  },
+  {
+    id: 'still-1',
+    title: 'Nairobi Dusk Study',
+    kind: 'stills',
+    role: 'Mobile Photographer',
+    year: 'Archive',
+    summary: 'Phone-captured frame focused on shadow falloff and street texture.',
+    location: 'Nairobi, Kenya',
+    taggedPeople: ['@rutamadeit'],
+    aspectRatio: '3:4',
+    accentTag: '3:4 Still',
+  },
+];
+
+function getYouTubeThumb(url?: string | null): string | null {
+  if (!url) return null;
   try {
-    const url = new URL(raw.trim());
-    if (url.hostname.includes('youtu.be')) {
-      const id = url.pathname.replace('/', '');
-      return id ? `https://www.youtube.com/embed/${id}` : null;
+    const parsed = new URL(url.trim());
+    let id = '';
+    if (parsed.hostname.includes('youtu.be')) {
+      id = parsed.pathname.replace('/', '');
+    } else if (parsed.pathname.includes('/shorts/')) {
+      id = parsed.pathname.split('/shorts/')[1]?.split('/')[0] ?? '';
+    } else {
+      id = parsed.searchParams.get('v') ?? '';
     }
-    if (url.pathname.includes('/shorts/')) {
-      const id = url.pathname.split('/shorts/')[1]?.split('/')[0];
-      return id ? `https://www.youtube.com/embed/${id}` : null;
-    }
-    const v = url.searchParams.get('v');
-    if (v) return `https://www.youtube.com/embed/${v}`;
-    if (url.pathname.includes('/embed/')) return raw.trim();
+    return id ? `https://img.youtube.com/vi/${id}/hqdefault.jpg` : null;
   } catch {
     return null;
   }
-  return null;
 }
 
 export default function ArtForYouPage() {
-  const [filter, setFilter] = useState<MediaKind>('all');
-  const [items, setItems] = useState<PortfolioItem[]>(DEFAULT_ITEMS);
-  const [activeReelId, setActiveReelId] = useState<string>(DEFAULT_ITEMS[0].id);
-
-  // Quick composer so you can drop new YouTube links or mobile stills directly into the gallery
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [title, setTitle] = useState('');
-  const [kind, setKind] = useState<Exclude<MediaKind, 'all'>>('video');
-  const [role, setRole] = useState('Directed & Edited');
-  const [youtubeUrl, setYoutubeUrl] = useState('');
-  const [imageUrl, setImageUrl] = useState('');
-  const [summary, setSummary] = useState('');
+  const [items, setItems] = useState<PortfolioItem[]>(FALLBACK_ITEMS);
+  const [openSections, setOpenSections] = useState<Record<MediaKind, boolean>>({
+    video: true,
+    series: true,
+    stills: true,
+  });
+  const [openScriptId, setOpenScriptId] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as PortfolioItem[];
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setItems(parsed);
-          setActiveReelId(parsed[0].id);
+    let active = true;
+    fetch('/api/art-for-you', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && Array.isArray(data?.items) && data.items.length > 0) {
+          setItems(data.items);
         }
-      }
-    } catch {
-      // Keep defaults
-    }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const filteredItems = useMemo(() => {
-    if (filter === 'all') return items;
-    return items.filter((item) => item.kind === filter);
-  }, [items, filter]);
-
-  const activeItem = useMemo(
-    () => items.find((item) => item.id === activeReelId) ?? items[0],
-    [items, activeReelId]
+  const grouped = useMemo(
+    () => ({
+      video: items.filter((i) => i.kind === 'video'),
+      series: items.filter((i) => i.kind === 'series').slice(0, 1),
+      stills: items.filter((i) => i.kind === 'stills'),
+    }),
+    [items]
   );
 
-  const embedUrl = useMemo(() => toYouTubeEmbedUrl(activeItem?.youtubeUrl), [activeItem]);
-
-  const handleAddItem = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim()) return;
-    const nextItem: PortfolioItem = {
-      id: `afy-${Date.now()}`,
-      title: title.trim(),
-      kind,
-      role: role.trim() || 'Visual Artist',
-      year: '2026',
-      summary:
-        summary.trim() ||
-        'Visual cut / still logged under Art for You by Ruta Made It.',
-      youtubeUrl: youtubeUrl.trim() || undefined,
-      imageUrl: imageUrl.trim() || undefined,
-      accentTag: kind === 'series' ? 'Series' : kind === 'stills' ? 'Mobile Still' : 'Video',
-    };
-    const next = [nextItem, ...items];
-    setItems(next);
-    setActiveReelId(nextItem.id);
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    setTitle('');
-    setYoutubeUrl('');
-    setImageUrl('');
-    setSummary('');
-    setShowAddForm(false);
-  };
+  const toggleSection = (key: MediaKind) =>
+    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
 
   return (
     <div className="min-h-screen flex flex-col bg-[#020617] text-slate-100 overflow-x-hidden">
@@ -167,226 +147,209 @@ export default function ArtForYouPage() {
             'radial-gradient(circle at top, rgba(245, 158, 11, 0.14), transparent 42%), linear-gradient(to bottom, #020617, #1e1b4b, #312e81)',
         }}
       >
-        <div className="max-w-5xl mx-auto space-y-10 text-center">
-          {/* Centered Artist Hero & Story */}
-          <section className="space-y-4 max-w-3xl mx-auto">
-            <p className="inline-flex items-center px-3.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-300 text-xs font-extrabold uppercase tracking-widest">
+        <div className="max-w-5xl mx-auto space-y-8 text-center">
+          {/* Centered Intro + Direct Social Links */}
+          <section className="space-y-4 max-w-2xl mx-auto">
+            <p className="text-xs font-extrabold uppercase tracking-widest text-amber-300">
               Ruta Made It &bull; Visual Portfolio
             </p>
-            <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-white">
-              Art for <span className="text-amber-400">You</span>
-            </h1>
-            <p className="text-sm sm:text-base text-white/85 leading-relaxed">
-              I&apos;m a visual artist rooted in music production since 2020—writing, directing,
-              shooting, and editing videos, plus capturing mobile photography stills on the move.
-              My original series has three episodes produced so far, and this space is my living
-              reel while I keep building rather than sitting still.
+            <h1 className="text-4xl sm:text-5xl font-black text-white">Art for You</h1>
+            <p className="text-sm text-white/80 leading-relaxed">
+              Music video production since 2020, a 3-episode series, and phone-shot stills—kept in
+              motion between shoots.
             </p>
-
-            {/* Social Toggles */}
-            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
-              <a
-                href={INSTAGRAM_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition"
-              >
-                Instagram &rarr;
-              </a>
-              <a
-                href={TIKTOK_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold transition"
-              >
-                TikTok
-              </a>
-              <a
-                href={YOUTUBE_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold transition"
-              >
-                YouTube Channel
-              </a>
-              <button
-                type="button"
-                onClick={() => setShowAddForm((prev) => !prev)}
-                className="px-4 py-2 rounded-xl bg-black/40 hover:bg-black/60 border border-amber-400/40 text-amber-200 text-xs font-extrabold cursor-pointer transition"
-              >
-                {showAddForm ? 'Close Link Drop' : '+ Add YouTube / Still'}
-              </button>
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              {SOCIAL_LINKS.map((link) => (
+                <a
+                  key={link.label}
+                  href={link.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition"
+                >
+                  {link.label} &rarr;
+                </a>
+              ))}
             </div>
           </section>
 
-          {/* Optional Quick Drop Form */}
-          {showAddForm && (
-            <form
-              onSubmit={handleAddItem}
-              className="max-w-2xl mx-auto rounded-2xl bg-black/45 border border-white/15 p-5 space-y-3 text-left"
-            >
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <input
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Title (e.g. Episode 2 Cut)"
-                  className="rounded-xl bg-slate-950/80 border border-white/15 px-3 py-2 text-xs text-white"
-                />
-                <select
-                  value={kind}
-                  onChange={(e) => setKind(e.target.value as Exclude<MediaKind, 'all'>)}
-                  className="rounded-xl bg-slate-950/80 border border-white/15 px-3 py-2 text-xs text-white"
-                >
-                  <option value="video">Music / Video</option>
-                  <option value="series">Series (3 Eps)</option>
-                  <option value="stills">Mobile Stills</option>
-                </select>
-                <input
-                  value={role}
-                  onChange={(e) => setRole(e.target.value)}
-                  placeholder="Role (Shot & Edited)"
-                  className="rounded-xl bg-slate-950/80 border border-white/15 px-3 py-2 text-xs text-white"
-                />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <input
-                  value={youtubeUrl}
-                  onChange={(e) => setYoutubeUrl(e.target.value)}
-                  placeholder="YouTube URL (optional)"
-                  className="rounded-xl bg-slate-950/80 border border-white/15 px-3 py-2 text-xs text-white"
-                />
-                <input
-                  value={imageUrl}
-                  onChange={(e) => setImageUrl(e.target.value)}
-                  placeholder="Still image URL (optional)"
-                  className="rounded-xl bg-slate-950/80 border border-white/15 px-3 py-2 text-xs text-white"
-                />
-              </div>
-              <textarea
-                rows={2}
-                value={summary}
-                onChange={(e) => setSummary(e.target.value)}
-                placeholder="Short note on the shoot or concept..."
-                className="w-full rounded-xl bg-slate-950/80 border border-white/15 px-3 py-2 text-xs text-white"
-              />
+          {/* All Works Header + Category Toggles */}
+          <section className="space-y-5 text-left">
+            <div className="text-center border-y border-white/15 py-3">
+              <h2 className="text-xl sm:text-2xl font-black tracking-wide text-amber-300">
+                All Works
+              </h2>
+            </div>
+
+            {/* Music & Videos Toggle */}
+            <div className="rounded-2xl bg-black/35 border border-white/15 p-4 space-y-4">
               <button
-                type="submit"
-                className="w-full rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 py-2.5 text-xs font-extrabold cursor-pointer"
-              >
-                Save to Art for You Gallery
-              </button>
-            </form>
-          )}
-
-          {/* Featured Showreel Stage */}
-          {activeItem && (
-            <section className="max-w-3xl mx-auto rounded-3xl bg-black/40 border border-white/15 p-4 sm:p-6 space-y-4">
-              <div className="aspect-video w-full rounded-2xl overflow-hidden bg-slate-950 border border-white/10 flex items-center justify-center">
-                {embedUrl ? (
-                  <iframe
-                    title={activeItem.title}
-                    src={embedUrl}
-                    className="w-full h-full"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                  />
-                ) : activeItem.imageUrl ? (
-                  <img
-                    src={activeItem.imageUrl}
-                    alt={activeItem.title}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="px-6 space-y-2">
-                    <p className="text-xs font-extrabold uppercase tracking-widest text-amber-300">
-                      {activeItem.accentTag}
-                    </p>
-                    <h2 className="text-xl sm:text-2xl font-black text-white">
-                      {activeItem.title}
-                    </h2>
-                    <p className="text-xs text-white/70 max-w-md mx-auto">
-                      Drop a YouTube link on any card—or click &ldquo;+ Add YouTube / Still&rdquo;—to
-                      embed playback right here.
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 text-left">
-                <div>
-                  <h2 className="text-base font-black text-white">{activeItem.title}</h2>
-                  <p className="text-xs text-amber-200/85">
-                    {activeItem.role} &bull; {activeItem.year}
-                  </p>
-                </div>
-                {activeItem.youtubeUrl && (
-                  <a
-                    href={activeItem.youtubeUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold"
-                  >
-                    Open on YouTube &rarr;
-                  </a>
-                )}
-              </div>
-            </section>
-          )}
-
-          {/* Filter Pills */}
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            {(
-              [
-                ['all', 'All Work'],
-                ['video', 'Music & Video'],
-                ['series', 'Series (3 Eps)'],
-                ['stills', 'Mobile Stills'],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
                 type="button"
-                onClick={() => setFilter(key)}
-                className={`px-4 py-1.5 rounded-full text-xs font-extrabold border cursor-pointer transition ${
-                  filter === key
-                    ? 'bg-amber-400 text-slate-950 border-amber-300'
-                    : 'bg-black/35 text-white/85 border-white/15 hover:border-amber-400/50'
-                }`}
+                onClick={() => toggleSection('video')}
+                aria-expanded={openSections.video}
+                className="w-full flex items-center justify-between text-left cursor-pointer"
               >
-                {label}
+                <span className="text-base font-black text-white">Music &amp; Videos</span>
+                <span className="text-xs font-bold text-amber-300">
+                  {openSections.video ? 'Hide ↑' : `Open (${grouped.video.length}) ↓`}
+                </span>
               </button>
-            ))}
-          </div>
+              {openSections.video && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {grouped.video.map((item) => {
+                    const thumb = item.imageUrl || getYouTubeThumb(item.youtubeUrl);
+                    return (
+                      <a
+                        key={item.id}
+                        href={item.youtubeUrl || '#'}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="group rounded-xl bg-slate-950/70 border border-white/10 hover:border-amber-400 overflow-hidden transition"
+                      >
+                        <div className="aspect-video w-full bg-slate-900 overflow-hidden">
+                          {thumb && (
+                            <img
+                              src={thumb}
+                              alt={item.title}
+                              className="w-full h-full object-cover group-hover:scale-[1.02] transition"
+                            />
+                          )}
+                        </div>
+                        <div className="p-3.5 space-y-1">
+                          <h3 className="text-sm font-black text-white">{item.title}</h3>
+                          <p className="text-xs text-white/70">{item.summary}</p>
+                          <span className="inline-block text-[11px] font-bold text-amber-300 pt-1">
+                            Watch on YouTube &rarr;
+                          </span>
+                        </div>
+                      </a>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
 
-          {/* Centered Gallery Grid */}
-          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-center">
-            {filteredItems.map((item) => {
-              const selected = item.id === activeItem?.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveReelId(item.id)}
-                  className={`rounded-2xl p-5 border flex flex-col items-center justify-between gap-3 transition cursor-pointer ${
-                    selected
-                      ? 'bg-amber-400/15 border-amber-400'
-                      : 'bg-black/35 border-white/15 hover:border-amber-400/60'
-                  }`}
-                >
-                  <span className="text-[10px] font-extrabold uppercase tracking-widest text-amber-300">
-                    {item.accentTag}
-                  </span>
-                  <div className="space-y-1.5">
-                    <h3 className="text-base font-black text-white">{item.title}</h3>
-                    <p className="text-xs text-white/75 leading-relaxed">{item.summary}</p>
-                  </div>
-                  <span className="text-[11px] font-bold text-amber-200">
-                    {item.role} &bull; Load in Reel
-                  </span>
-                </button>
-              );
-            })}
+            {/* Series Toggle (Single Episode + Script) */}
+            <div className="rounded-2xl bg-black/35 border border-white/15 p-4 space-y-4">
+              <button
+                type="button"
+                onClick={() => toggleSection('series')}
+                aria-expanded={openSections.series}
+                className="w-full flex items-center justify-between text-left cursor-pointer"
+              >
+                <span className="text-base font-black text-white">Series</span>
+                <span className="text-xs font-bold text-amber-300">
+                  {openSections.series ? 'Hide ↑' : 'Open ↓'}
+                </span>
+              </button>
+              {openSections.series &&
+                grouped.series.map((ep) => {
+                  const thumb = ep.imageUrl || getYouTubeThumb(ep.youtubeUrl);
+                  const scriptOpen = openScriptId === ep.id;
+                  return (
+                    <div
+                      key={ep.id}
+                      className="rounded-xl bg-slate-950/70 border border-white/10 overflow-hidden"
+                    >
+                      <a
+                        href={ep.youtubeUrl || '#'}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block aspect-video w-full bg-slate-900 overflow-hidden"
+                      >
+                        {thumb && (
+                          <img
+                            src={thumb}
+                            alt={ep.title}
+                            className="w-full h-full object-cover"
+                          />
+                        )}
+                      </a>
+                      <div className="p-4 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="text-sm font-black text-white">{ep.title}</h3>
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setOpenScriptId(scriptOpen ? null : ep.id)}
+                              className="px-3 py-1 rounded-lg bg-white/10 text-xs font-bold text-amber-200 cursor-pointer"
+                            >
+                              {scriptOpen ? 'Hide Script' : 'Read Script'}
+                            </button>
+                            {ep.youtubeUrl && (
+                              <a
+                                href={ep.youtubeUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="px-3 py-1 rounded-lg bg-amber-400 text-slate-950 text-xs font-extrabold"
+                              >
+                                YouTube &rarr;
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                        <p className="text-xs text-white/75">{ep.summary}</p>
+                        {scriptOpen && (
+                          <pre className="mt-2 rounded-lg bg-black/50 border border-white/10 p-3 text-xs text-white/85 whitespace-pre-wrap font-mono">
+                            {ep.scriptText || 'No script uploaded yet.'}
+                          </pre>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+
+            {/* Stills Toggle (9:16 or 3:4 + Location + Tagged People) */}
+            <div className="rounded-2xl bg-black/35 border border-white/15 p-4 space-y-4">
+              <button
+                type="button"
+                onClick={() => toggleSection('stills')}
+                aria-expanded={openSections.stills}
+                className="w-full flex items-center justify-between text-left cursor-pointer"
+              >
+                <span className="text-base font-black text-white">Stills</span>
+                <span className="text-xs font-bold text-amber-300">
+                  {openSections.stills ? 'Hide ↑' : `Open (${grouped.stills.length}) ↓`}
+                </span>
+              </button>
+              {openSections.stills && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-start">
+                  {grouped.stills.map((still) => (
+                    <article
+                      key={still.id}
+                      className="rounded-xl bg-slate-950/70 border border-white/10 overflow-hidden"
+                    >
+                      <div
+                        className={`w-full bg-slate-900 overflow-hidden ${
+                          still.aspectRatio === '9:16' ? 'aspect-[9/16]' : 'aspect-[3/4]'
+                        }`}
+                      >
+                        {still.imageUrl && (
+                          <img
+                            src={still.imageUrl}
+                            alt={still.title}
+                            className="w-full h-full object-cover"
+                          />
+                        )}
+                      </div>
+                      <div className="p-3.5 space-y-1.5">
+                        <h3 className="text-sm font-black text-white">{still.title}</h3>
+                        <p className="text-xs text-white/75">{still.summary}</p>
+                        {still.location && (
+                          <p className="text-[11px] text-amber-300">Location: {still.location}</p>
+                        )}
+                        {still.taggedPeople && still.taggedPeople.length > 0 && (
+                          <p className="text-[11px] text-white/65">
+                            Tagged: {still.taggedPeople.join(', ')}
+                          </p>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
           </section>
         </div>
       </main>

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
 type MediaKind = 'video' | 'series' | 'stills';
+type AspectRatio = '16:9' | '3:4' | '9:16';
 
 type ArtItem = {
   id: string;
@@ -12,22 +13,38 @@ type ArtItem = {
   role: string;
   year: string;
   summary: string;
+  scriptText?: string | null;
+  location?: string | null;
+  taggedPeople?: string[];
   youtubeUrl: string | null;
   imageUrl: string | null;
+  aspectRatio?: AspectRatio | string;
   accentTag: string;
   sortOrder: number;
+};
+
+const DEFAULT_TAG_BY_KIND: Record<MediaKind, string> = {
+  video: 'YouTube 16:9',
+  series: 'Episode + Script',
+  stills: '3:4 Still',
 };
 
 export default function ArtForYouAdminManager() {
   const [items, setItems] = useState<ArtItem[]>([]);
   const [selectedId, setSelectedId] = useState<string>('');
+  const [filterKind, setFilterKind] = useState<'all' | MediaKind>('all');
+
   const [title, setTitle] = useState('');
   const [kind, setKind] = useState<MediaKind>('video');
   const [role, setRole] = useState('Writer • Director • Editor');
   const [year, setYear] = useState('2026');
-  const [accentTag, setAccentTag] = useState('Music Visual');
+  const [accentTag, setAccentTag] = useState('YouTube 16:9');
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [imageUrl, setImageUrl] = useState('');
+  const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
+  const [scriptText, setScriptText] = useState('');
+  const [location, setLocation] = useState('');
+  const [taggedPeopleText, setTaggedPeopleText] = useState('');
   const [summary, setSummary] = useState('');
   const [status, setStatus] = useState('');
   const [saving, setSaving] = useState(false);
@@ -41,18 +58,32 @@ export default function ArtForYouAdminManager() {
     setAccentTag(item.accentTag);
     setYoutubeUrl(item.youtubeUrl ?? '');
     setImageUrl(item.imageUrl ?? '');
+    setAspectRatio(
+      item.aspectRatio === '9:16' || item.aspectRatio === '3:4' || item.aspectRatio === '16:9'
+        ? item.aspectRatio
+        : item.kind === 'stills'
+          ? '3:4'
+          : '16:9'
+    );
+    setScriptText(item.scriptText ?? '');
+    setLocation(item.location ?? '');
+    setTaggedPeopleText((item.taggedPeople ?? []).join(', '));
     setSummary(item.summary);
   };
 
-  const resetForm = () => {
+  const resetForm = (nextKind: MediaKind = 'video') => {
     setSelectedId('');
     setTitle('');
-    setKind('video');
-    setRole('Writer • Director • Editor');
-    setYear('2026');
-    setAccentTag('Music Visual');
+    setKind(nextKind);
+    setRole(nextKind === 'stills' ? 'Mobile Photographer' : 'Writer • Director • Editor');
+    setYear(nextKind === 'series' ? '3 Eps Produced' : '2026');
+    setAccentTag(DEFAULT_TAG_BY_KIND[nextKind]);
     setYoutubeUrl('');
     setImageUrl('');
+    setAspectRatio(nextKind === 'stills' ? '3:4' : '16:9');
+    setScriptText('');
+    setLocation('');
+    setTaggedPeopleText('');
     setSummary('');
   };
 
@@ -68,7 +99,7 @@ export default function ArtForYouAdminManager() {
           if (data.items[0]) loadIntoForm(data.items[0]);
         }
       } catch {
-        // Ignore
+        // Ignore transient errors
       }
     }
     load();
@@ -76,6 +107,14 @@ export default function ArtForYouAdminManager() {
       cancelled = true;
     };
   }, []);
+
+  const handleKindChange = (nextKind: MediaKind) => {
+    setKind(nextKind);
+    if (!selectedId) {
+      setAccentTag(DEFAULT_TAG_BY_KIND[nextKind]);
+      setAspectRatio(nextKind === 'stills' ? '3:4' : '16:9');
+    }
+  };
 
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -96,14 +135,23 @@ export default function ArtForYouAdminManager() {
     setSaving(true);
     setStatus('');
 
+    const taggedPeople = taggedPeopleText
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+
     const payload = {
       title: title.trim(),
       kind,
       role: role.trim(),
       year: year.trim(),
-      accentTag: accentTag.trim(),
+      accentTag: accentTag.trim() || DEFAULT_TAG_BY_KIND[kind],
       youtubeUrl: youtubeUrl.trim() || null,
       imageUrl: imageUrl.trim() || null,
+      aspectRatio: kind === 'stills' ? aspectRatio : '16:9',
+      scriptText: kind === 'series' ? scriptText.trim() || null : null,
+      location: kind === 'stills' ? location.trim() || null : null,
+      taggedPeople: kind === 'stills' ? taggedPeople : [],
       summary: summary.trim(),
     };
 
@@ -116,7 +164,7 @@ export default function ArtForYouAdminManager() {
         body: JSON.stringify(payload),
       });
       if (!res.ok) {
-        setStatus('Could not save item.');
+        setStatus('Could not save item. Check your API route and Prisma columns.');
         return;
       }
       const data = await res.json();
@@ -143,13 +191,16 @@ export default function ArtForYouAdminManager() {
         const next = items.filter((x) => x.id !== selectedId);
         setItems(next);
         if (next[0]) loadIntoForm(next[0]);
-        else resetForm();
+        else resetForm(kind);
         setStatus('Deleted item.');
       }
     } finally {
       setSaving(false);
     }
   };
+
+  const visibleItems =
+    filterKind === 'all' ? items : items.filter((item) => item.kind === filterKind);
 
   return (
     <div className="space-y-5">
@@ -159,7 +210,7 @@ export default function ArtForYouAdminManager() {
             Art for You <span className="text-amber-400">Admin Manager</span>
           </h2>
           <p className="text-xs text-slate-400">
-            Upload mobile stills, attach YouTube links, and manage Ruta Made It portfolio items.
+            Manage YouTube music videos, the featured series episode + script, and 3:4 / 9:16 stills.
           </p>
         </div>
         <Link
@@ -185,12 +236,12 @@ export default function ArtForYouAdminManager() {
             />
             <select
               value={kind}
-              onChange={(e) => setKind(e.target.value as MediaKind)}
+              onChange={(e) => handleKindChange(e.target.value as MediaKind)}
               className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
             >
-              <option value="video">Music / Video</option>
-              <option value="series">Series (3 Eps)</option>
-              <option value="stills">Mobile Stills</option>
+              <option value="video">Music &amp; Videos</option>
+              <option value="series">Series (Single Episode)</option>
+              <option value="stills">Stills</option>
             </select>
             <input
               value={accentTag}
@@ -204,7 +255,7 @@ export default function ArtForYouAdminManager() {
             <input
               value={role}
               onChange={(e) => setRole(e.target.value)}
-              placeholder="Role"
+              placeholder="Role (Directed, Shot, Edited)"
               className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
             />
             <input
@@ -215,16 +266,56 @@ export default function ArtForYouAdminManager() {
             />
           </div>
 
-          <input
-            value={youtubeUrl}
-            onChange={(e) => setYoutubeUrl(e.target.value)}
-            placeholder="YouTube URL (https://youtu.be/...)"
-            className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
-          />
+          {kind !== 'stills' && (
+            <input
+              value={youtubeUrl}
+              onChange={(e) => setYoutubeUrl(e.target.value)}
+              placeholder="YouTube URL (https://youtu.be/... or watch?v=...)"
+              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
+            />
+          )}
+
+          {kind === 'series' && (
+            <textarea
+              rows={6}
+              value={scriptText}
+              onChange={(e) => setScriptText(e.target.value)}
+              placeholder="Paste the episode script, scene beats, or dialogue notes..."
+              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white font-mono"
+            />
+          )}
+
+          {kind === 'stills' && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <input
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="Location (e.g. Koma Rock, Nairobi)"
+                className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
+              />
+              <input
+                value={taggedPeopleText}
+                onChange={(e) => setTaggedPeopleText(e.target.value)}
+                placeholder="Tagged people (comma-separated)"
+                className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
+              />
+              <select
+                value={aspectRatio}
+                onChange={(e) => setAspectRatio(e.target.value as AspectRatio)}
+                className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
+              >
+                <option value="3:4">Ratio 3:4</option>
+                <option value="9:16">Ratio 9:16</option>
+                <option value="16:9">Ratio 16:9</option>
+              </select>
+            </div>
+          )}
 
           <div className="rounded-xl bg-slate-950 border border-slate-800 p-3 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="text-xs font-bold text-amber-300">Still Image Upload / URL</label>
+              <label className="text-xs font-bold text-amber-300">
+                {kind === 'stills' ? 'Still Image Upload / URL' : 'Thumbnail Override / URL'}
+              </label>
               <input type="file" accept="image/*" onChange={handleFile} className="text-[11px]" />
             </div>
             <input
@@ -239,7 +330,7 @@ export default function ArtForYouAdminManager() {
             rows={3}
             value={summary}
             onChange={(e) => setSummary(e.target.value)}
-            placeholder="Story / production notes"
+            placeholder="Description / story / production notes"
             className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-white"
           />
 
@@ -266,31 +357,51 @@ export default function ArtForYouAdminManager() {
           {status && <p className="text-xs text-emerald-300">{status}</p>}
         </form>
 
-        <div className="lg:col-span-2 rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-2">
+        <div className="lg:col-span-2 rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-2.5">
+          <div className="flex flex-wrap gap-1.5">
+            {(['all', 'video', 'series', 'stills'] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setFilterKind(tab)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                  filterKind === tab
+                    ? 'bg-amber-400 text-slate-950 border-amber-300'
+                    : 'bg-slate-950 text-slate-300 border-slate-800'
+                }`}
+              >
+                {tab === 'all' ? 'All' : tab === 'video' ? 'Videos' : tab === 'series' ? 'Series' : 'Stills'}
+              </button>
+            ))}
+          </div>
+
           <button
             type="button"
-            onClick={resetForm}
+            onClick={() => resetForm(filterKind === 'all' ? 'video' : filterKind)}
             className="w-full rounded-xl bg-white/10 hover:bg-white/15 py-2 text-xs font-bold cursor-pointer"
           >
             + New Item
           </button>
-          {items.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => loadIntoForm(item)}
-              className={`w-full text-left rounded-xl border p-3 cursor-pointer ${
-                selectedId === item.id
-                  ? 'bg-amber-400/15 border-amber-400'
-                  : 'bg-slate-950 border-slate-800'
-              }`}
-            >
-              <p className="text-sm font-bold text-white">{item.title}</p>
-              <p className="text-[11px] text-slate-400">
-                {item.kind} &bull; {item.year}
-              </p>
-            </button>
-          ))}
+
+          <div className="max-h-[520px] overflow-y-auto space-y-2 pr-1">
+            {visibleItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => loadIntoForm(item)}
+                className={`w-full text-left rounded-xl border p-3 cursor-pointer ${
+                  selectedId === item.id
+                    ? 'bg-amber-400/15 border-amber-400'
+                    : 'bg-slate-950 border-slate-800'
+                }`}
+              >
+                <p className="text-sm font-bold text-white">{item.title}</p>
+                <p className="text-[11px] text-slate-400">
+                  {item.kind} &bull; {item.aspectRatio || '16:9'} &bull; {item.year}
+                </p>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </div>

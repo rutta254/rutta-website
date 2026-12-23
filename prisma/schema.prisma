@@ -284,18 +284,22 @@ model VenetiaChatMessage {
   @@index([listingSlug, createdAt])
 }
 model ArtForYouItem {
-  id         String   @id @default(cuid())
-  title      String
-  kind       String   // "video" | "series" | "stills"
-  role       String   @default("Visual Artist")
-  year       String   @default("2026")
-  summary    String   @db.Text
-  youtubeUrl String?
-  imageUrl   String?  @db.Text
-  accentTag  String   @default("Visual")
-  sortOrder  Int      @default(0)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id           String   @id @default(cuid())
+  title        String
+  kind         String   // "video" | "series" | "stills"
+  role         String   @default("Visual Artist")
+  year         String   @default("2026")
+  summary      String   @db.Text
+  scriptText   String?  @db.Text
+  location     String?
+  taggedPeople String[] @default([])
+  youtubeUrl   String?
+  imageUrl     String?  @db.Text
+  aspectRatio  String   @default("16:9") // "16:9" | "9:16" | "3:4"
+  accentTag    String   @default("Visual")
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   @@index([kind, sortOrder])
 }
