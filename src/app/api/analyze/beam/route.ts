@@ -14,33 +14,42 @@ function toBeamLoad(load: ScreenLoad, span: number): BeamLoad {
   const position = Number(load.position);
 
   if (load.type === 'udl' || load.type === 'triangular') {
-    const length = Number(load.length) || span - position;
-    return { type: load.type, intensity: magnitude, start: position, end: position + length };
+    // A missing length means "to the end of the beam"; zero is rejected by the calculator
+    const length = load.length === undefined ? span - position : Number(load.length);
+    // Avoids tiny rounding pushing the end just past the span
+    const end = Math.abs(position + length - span) < 1e-9 ? span : position + length;
+    return { type: load.type, intensity: magnitude, start: position, end };
   }
 
   return { type: load.type, magnitude, position };
 }
 
+function positive(value: unknown, message: string): number {
+  const number = Number(value);
+  if (!(number > 0)) throw new Error(message);
+  return number;
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const span = Number(body.span);
-    const b = Number(body.width);
-    const h = Number(body.depth);
+    const span = positive(body.span, 'Enter a span greater than 0');
+    if (!Array.isArray(body.loads)) throw new Error('Add at least one load');
 
     let modulusMPa: number;
     let inertiaMm4: number;
 
-    if (body.material_type === 'rc') {
-      modulusMPa = 4700 * Math.sqrt(Number(body.fc));
+    if (body.material_type === 'rc' || body.material_type === 'timber') {
+      const b = positive(body.width, 'Enter a width greater than 0');
+      const h = positive(body.depth, 'Enter a depth greater than 0');
+      modulusMPa =
+        body.material_type === 'rc'
+          ? 4700 * Math.sqrt(positive(body.fc, 'Enter a concrete strength greater than 0'))
+          : positive(body.E_timber, 'Enter a timber E greater than 0');
       inertiaMm4 = (b * h ** 3) / 12; // uncracked section
-    } else if (body.material_type === 'timber') {
-      modulusMPa = Number(body.E_timber) || 11000;
-      inertiaMm4 = (b * h ** 3) / 12;
     } else if (body.material_type === 'steel') {
       modulusMPa = 200000;
-      inertiaMm4 = Number(body.Ix) * 1e4; // entered in cm4
-      if (!(inertiaMm4 > 0)) throw new Error('Enter the steel section Ix (cm4)');
+      inertiaMm4 = positive(body.Ix, 'Enter the steel section Ix (cm4)') * 1e4; // entered in cm4
     } else {
       throw new Error('Composite beams are not supported yet');
     }

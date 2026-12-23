@@ -23,7 +23,13 @@ type ElementType = (typeof ELEMENTS)[number]['id'];
 
 export default function AnalysisSection() {
   const [activeElement, setActiveElement] = useState<ElementType>('beam');
-  const { Tool } = ELEMENTS.find((el) => el.id === activeElement)!;
+  // Tools stay loaded once opened, so their inputs and results are kept
+  const [opened, setOpened] = useState<ElementType[]>(['beam']);
+
+  const openElement = (id: ElementType) => {
+    setActiveElement(id);
+    setOpened((list) => (list.includes(id) ? list : [...list, id]));
+  };
 
   return (
     <div className="space-y-8">
@@ -32,7 +38,7 @@ export default function AnalysisSection() {
           <button
             key={el.id}
             type="button"
-            onClick={() => setActiveElement(el.id)}
+            onClick={() => openElement(el.id)}
             aria-pressed={activeElement === el.id}
             className={`rounded-full border px-5 py-2 text-sm font-semibold transition-all duration-300 ${
               activeElement === el.id
@@ -45,9 +51,11 @@ export default function AnalysisSection() {
         ))}
       </div>
 
-      <div key={activeElement} className="page-in">
-        <Tool />
-      </div>
+      {ELEMENTS.filter((el) => opened.includes(el.id)).map(({ id, Tool }) => (
+        <div key={id} hidden={activeElement !== id} className="page-in">
+          <Tool />
+        </div>
+      ))}
     </div>
   );
 }

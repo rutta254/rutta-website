@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine } from 'recharts';
@@ -17,6 +17,7 @@ interface Load {
   magnitude: number;
   position: number;
   length: number;
+  toEnd: boolean; // distributed load runs to the end of the beam
 }
 
 interface Result {
@@ -54,18 +55,54 @@ const DIAGRAMS = [
   { key: 'deflection_mm', title: 'Deflection (mm)', color: '#34d399' },
 ] as const;
 
+const CONCRETE_NOTE =
+  'Concrete deflection is for an uncracked section without creep. The real long-term deflection can be several times larger.';
+
 const FIELD =
   'w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-sky-400 focus:outline-none';
 const CARD = 'rounded-2xl border border-slate-800 bg-slate-900/70 p-5';
 
+const isSpread = (type: LoadType) => type === 'udl' || type === 'triangular';
+
+// Returns the first thing wrong with the inputs, or an empty string
+function findProblem(material: Material, span: number, width: number, depth: number, fc: number, e: number, ix: number, loads: Load[]) {
+  if (!(span > 0)) return 'Enter a span greater than 0.';
+  if (material === 'steel') {
+    if (!(ix > 0)) return 'Enter a section Ix greater than 0.';
+  } else {
+    if (!(width > 0) || !(depth > 0)) return 'Enter a width and depth greater than 0.';
+    if (material === 'rc' && !(fc > 0)) return 'Enter a concrete strength greater than 0.';
+    if (material === 'timber' && !(e > 0)) return 'Enter a timber E greater than 0.';
+  }
+  for (const [i, load] of loads.entries()) {
+    const name = `Load ${i + 1}`;
+    if (!Number.isFinite(load.magnitude)) return `${name}: enter its size.`;
+    if (!(load.position >= 0 && load.position <= span)) return `${name}: the position must be between 0 and ${span} m.`;
+    if (isSpread(load.type)) {
+      if (load.position >= span) return `${name}: it must start before the end of the beam.`;
+      if (!load.toEnd && !(load.length > 0 && load.position + load.length <= span + 1e-9))
+        return `${name}: the length must be above 0 and end on the beam.`;
+    }
+  }
+  return '';
+}
+
 function NumberField({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+  // Keeps exactly what is being typed, so a box can be cleared or start with a minus
+  const [draft, setDraft] = useState<string | null>(null);
+
   return (
     <label className="block text-xs text-slate-400">
       {label}
       <input
         type="number"
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
+        step="any"
+        value={draft ?? (Number.isFinite(value) ? String(value) : '')}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          onChange(e.target.value === '' ? NaN : Number(e.target.value));
+        }}
+        onBlur={() => setDraft(null)}
         className={`${FIELD} mt-1`}
       />
     </label>
@@ -74,6 +111,7 @@ function NumberField({ label, value, onChange }: { label: string; value: number;
 
 function BeamView({ span, support, loads }: { span: number; support: Support; loads: Load[] }) {
   const mountRef = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<{ span: number; position: THREE.Vector3; target: THREE.Vector3 } | null>(null);
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -118,6 +156,7 @@ function BeamView({ span, support, loads }: { span: number; support: Support; lo
     if (support === 'fixed_fixed') addBox(0.15, 1, 0.7, span, 0, 0x475569);
 
     loads.forEach((load) => {
+      if (!(load.position >= 0 && load.position <= span)) return;
       if (load.type === 'point') addArrow(load.position, 1.2, 0xf87171);
       else if (load.type === 'moment') {
         const ring = new THREE.Mesh(
@@ -128,6 +167,7 @@ function BeamView({ span, support, loads }: { span: number; support: Support; lo
         scene.add(ring);
       } else {
         const length = Math.min(load.length, span - load.position);
+        if (!(length > 0)) return;
         const count = Math.max(4, Math.round(length * 3));
         for (let i = 0; i <= count; i++) {
           const ratio = i / count;
@@ -139,12 +179,18 @@ function BeamView({ span, support, loads }: { span: number; support: Support; lo
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(span / 2, 0.2, 0);
+    // Keep the user's rotation and zoom unless the span changed
+    if (viewRef.current?.span === span) {
+      camera.position.copy(viewRef.current.position);
+      controls.target.copy(viewRef.current.target);
+    }
     const render = () => renderer.render(scene, camera);
     controls.addEventListener('change', render);
     controls.update();
     render();
 
     const resize = new ResizeObserver(() => {
+      if (!mount.clientWidth || !mount.clientHeight) return; // hidden tab
       camera.aspect = mount.clientWidth / mount.clientHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(mount.clientWidth, mount.clientHeight);
@@ -153,9 +199,17 @@ function BeamView({ span, support, loads }: { span: number; support: Support; lo
     resize.observe(mount);
 
     return () => {
+      viewRef.current = { span, position: camera.position.clone(), target: controls.target.clone() };
       resize.disconnect();
       controls.dispose();
+      scene.traverse((object) => {
+        if (object instanceof THREE.Mesh) {
+          object.geometry.dispose();
+          (object.material as THREE.Material).dispose();
+        }
+      });
       renderer.dispose();
+      renderer.forceContextLoss();
       mount.removeChild(renderer.domElement);
     };
   }, [span, support, loads]);
@@ -173,13 +227,20 @@ export default function BeamAnalysisTool() {
   const [eTimber, setETimber] = useState(11000);
   const [ix, setIx] = useState(33740);
   const [loads, setLoads] = useState<Load[]>([
-    { id: 1, type: 'point', magnitude: 25, position: 3, length: 0 },
-    { id: 2, type: 'udl', magnitude: 12, position: 0, length: 6 },
+    { id: 1, type: 'point', magnitude: 25, position: 3, length: 0, toEnd: false },
+    { id: 2, type: 'udl', magnitude: 12, position: 0, length: 6, toEnd: true },
   ]);
 
   const [solved, setSolved] = useState<{ key: string; data: Result } | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // Memoised so the 3D view is only rebuilt when the loads or span change
+  const effectiveLoads = useMemo(
+    () => loads.map((l) => (isSpread(l.type) && l.toEnd ? { ...l, length: span - l.position } : l)),
+    [loads, span]
+  );
+  const problem = findProblem(material, span, width, depth, fc, eTimber, ix, loads);
 
   const payload = {
     material_type: material,
@@ -190,17 +251,17 @@ export default function BeamAnalysisTool() {
     fc,
     E_timber: eTimber,
     Ix: ix,
-    loads,
+    loads: effectiveLoads,
   };
   const key = JSON.stringify(payload);
   // Results are hidden as soon as any input changes, so they never go stale
-  const result = solved?.key === key ? solved.data : null;
+  const result = !problem && solved?.key === key ? solved.data : null;
 
   const updateLoad = (id: number, change: Partial<Load>) =>
     setLoads(loads.map((l) => (l.id === id ? { ...l, ...change } : l)));
 
   const addLoad = () =>
-    setLoads([...loads, { id: Date.now(), type: 'point', magnitude: 10, position: span / 2, length: span / 2 }]);
+    setLoads([...loads, { id: Date.now(), type: 'point', magnitude: 10, position: span / 2, length: 0, toEnd: false }]);
 
   const analyze = async () => {
     setLoading(true);
@@ -257,12 +318,13 @@ export default function BeamAnalysisTool() {
         ['Support', SUPPORTS.find((s) => s.id === support)!.label],
         ['Span', `${span} m`],
         ['Section', section],
-        ...loads.map((l, i) => {
+        ...effectiveLoads.map((l, i) => {
           const type = LOAD_TYPES.find((t) => t.id === l.type)!;
-          const spread = l.type === 'udl' || l.type === 'triangular' ? `, length ${l.length} m` : '';
+          const spread = isSpread(l.type) ? `, length ${Number(l.length.toFixed(3))} m` : '';
           return [`Load ${i + 1}`, `${type.label}: ${l.magnitude} ${type.unit} at ${l.position} m${spread}`];
         }),
         ...summary,
+        ['Note', material === 'rc' ? `Self-weight is only included if entered as a load. ${CONCRETE_NOTE}` : 'Self-weight is only included if entered as a load.'],
       ],
     });
 
@@ -319,9 +381,9 @@ export default function BeamAnalysisTool() {
               <NumberField label="Width (mm)" value={width} onChange={setWidth} />
               <NumberField label="Depth (mm)" value={depth} onChange={setDepth} />
               {material === 'rc' ? (
-                <NumberField label="Concrete strength (MPa)" value={fc} onChange={setFc} />
+                <NumberField key="fc" label="Concrete strength (MPa)" value={fc} onChange={setFc} />
               ) : (
-                <NumberField label="Timber E (MPa)" value={eTimber} onChange={setETimber} />
+                <NumberField key="e" label="Timber E (MPa)" value={eTimber} onChange={setETimber} />
               )}
             </>
           )}
@@ -336,16 +398,17 @@ export default function BeamAnalysisTool() {
           </div>
 
           {loads.map((load) => {
-            const spread = load.type === 'udl' || load.type === 'triangular';
+            const spread = isSpread(load.type);
             return (
               <div key={load.id} className="space-y-2 rounded-xl border border-slate-800 p-3">
                 <div className="flex gap-2">
                   <select
                     aria-label="Load type"
                     value={load.type}
-                    onChange={(e) =>
-                      updateLoad(load.id, { type: e.target.value as LoadType, length: load.length || span - load.position })
-                    }
+                    onChange={(e) => {
+                      const type = e.target.value as LoadType;
+                      updateLoad(load.id, { type, toEnd: isSpread(type) && (load.toEnd || !(load.length > 0)) });
+                    }}
                     className={FIELD}
                   >
                     {LOAD_TYPES.map((t) => (
@@ -362,7 +425,7 @@ export default function BeamAnalysisTool() {
                     </button>
                   )}
                 </div>
-                <div className={`grid gap-2 ${spread ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                <div className={`grid gap-2 ${spread && !load.toEnd ? 'grid-cols-3' : 'grid-cols-2'}`}>
                   <NumberField
                     label={LOAD_TYPES.find((t) => t.id === load.type)!.unit}
                     value={load.magnitude}
@@ -373,7 +436,7 @@ export default function BeamAnalysisTool() {
                     value={load.position}
                     onChange={(position) => updateLoad(load.id, { position })}
                   />
-                  {spread && (
+                  {spread && !load.toEnd && (
                     <NumberField
                       label="Length (m)"
                       value={load.length}
@@ -381,6 +444,21 @@ export default function BeamAnalysisTool() {
                     />
                   )}
                 </div>
+                {spread && (
+                  <label className="flex items-center gap-2 text-xs text-slate-400">
+                    <input
+                      type="checkbox"
+                      checked={load.toEnd}
+                      onChange={(e) =>
+                        updateLoad(load.id, {
+                          toEnd: e.target.checked,
+                          length: Math.max(0, span - load.position) || 0,
+                        })
+                      }
+                    />
+                    Runs to the end of the beam
+                  </label>
+                )}
               </div>
             );
           })}
@@ -389,17 +467,18 @@ export default function BeamAnalysisTool() {
         <button
           type="button"
           onClick={analyze}
-          disabled={loading}
+          disabled={loading || problem !== ''}
           className="w-full rounded-full bg-sky-500 py-3 font-bold text-slate-950 transition-colors hover:bg-sky-400 disabled:opacity-50"
         >
           {loading ? 'Analysing…' : 'Analyse beam'}
         </button>
-        {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+        {(problem || error) && <p role="alert" className="text-sm text-red-400">{problem || error}</p>}
+        <p className="text-xs text-slate-500">Add the beam’s own weight as a uniform load if you want it included.</p>
       </div>
 
       <div className="min-w-0 space-y-6">
         <div className={CARD}>
-          <BeamView span={span} support={support} loads={loads} />
+          <BeamView span={span} support={support} loads={effectiveLoads} />
           <p className="mt-2 text-center text-xs text-slate-500">Drag to rotate, scroll to zoom</p>
         </div>
 
@@ -413,6 +492,7 @@ export default function BeamAnalysisTool() {
                 </div>
               ))}
             </div>
+            {material === 'rc' && <p className="text-center text-xs text-amber-300">{CONCRETE_NOTE}</p>}
 
             {DIAGRAMS.map((diagram) => (
               <div key={diagram.key} className={CARD}>
