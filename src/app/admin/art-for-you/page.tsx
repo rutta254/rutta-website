@@ -2,6 +2,8 @@ import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 import ArtForYouAdminManager from '@/components/admin/ArtForYouAdminManager';
 
+export const dynamic = 'force-dynamic';
+
 export default function AdminArtForYouPage() {
   return (
     <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100">
