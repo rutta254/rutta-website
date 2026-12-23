@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 
@@ -53,34 +52,12 @@ const FALLBACK_ITEMS: PortfolioItem[] = [
     accentTag: 'YouTube',
   },
   {
-    id: 'mv-2',
-    title: 'Music #2 — Session Reel',
-    kind: 'video',
-    role: 'Shot • Edited',
-    year: 'Archive',
-    summary: 'Fast-turnaround visual study built for artists and releases.',
-    youtubeUrl: 'https://www.youtube.com/',
-    aspectRatio: '16:9',
-    accentTag: 'YouTube',
-  },
-  {
-    id: 'mv-3',
-    title: 'Music #3 — Director Cut',
-    kind: 'video',
-    role: 'Directed • Edited',
-    year: 'Archive',
-    summary: 'Lighting, transition rhythm, and frame composition.',
-    youtubeUrl: 'https://www.youtube.com/',
-    aspectRatio: '16:9',
-    accentTag: 'YouTube',
-  },
-  {
     id: 'series-ep1',
     title: 'Original Series — Featured Episode',
     kind: 'series',
     role: 'Writer • Director • Editor',
     year: '3 Eps Produced',
-    summary: 'Three episodes produced in total; open the episode on YouTube or read the script.',
+    summary: 'Three episodes produced in total; open on YouTube or read the script.',
     scriptText: 'INT. STUDIO - NIGHT\nScene beats, camera blocking, and dialogue notes.',
     youtubeUrl: 'https://www.youtube.com/',
     aspectRatio: '16:9',
@@ -165,10 +142,6 @@ export default function ArtForYouPage() {
     return activeList.slice(start, start + PAGE_SIZE);
   }, [activeList, safePage]);
 
-  const setKindPage = (kind: MediaKind, nextPage: number) => {
-    setPageByKind((prev) => ({ ...prev, [kind]: nextPage }));
-  };
-
   return (
     <div className="min-h-screen flex flex-col bg-[#020617] text-slate-100 overflow-x-hidden">
       <SiteHeader
@@ -188,15 +161,14 @@ export default function ArtForYouPage() {
         }}
       >
         <div className="max-w-5xl mx-auto space-y-10 text-center">
-          {/* 1. Centered Description & Socials */}
           <section className="max-w-2xl mx-auto space-y-4">
             <p className="text-xs font-extrabold uppercase tracking-widest text-amber-300">
               Ruta Made It &bull; Art4U
             </p>
             <h1 className="text-4xl sm:text-5xl font-black text-white">Art4U</h1>
             <p className="text-sm sm:text-base text-white/80 leading-relaxed">
-              Visual direction, music videos, narrative series work, and mobile photography stills—built
-              for artists, stories, and screens.
+              Music videos, narrative series work, and mobile photography stills—directed, shot, and
+              edited for artists and audiences.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
               {SOCIAL_LINKS.map((link) => (
@@ -210,16 +182,9 @@ export default function ArtForYouPage() {
                   {link.label} &rarr;
                 </a>
               ))}
-              <Link
-                href="/admin/art-for-you"
-                className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold transition"
-              >
-                Admin
-              </Link>
             </div>
           </section>
 
-          {/* 2. All Works + 3 Clickable Toggles */}
           <section className="space-y-5">
             <div className="space-y-3">
               <h2 className="text-xl sm:text-2xl font-black text-amber-300">All Works</h2>
@@ -352,7 +317,12 @@ export default function ArtForYouPage() {
                     <button
                       type="button"
                       disabled={safePage <= 1}
-                      onClick={() => setKindPage(activeToggle, Math.max(1, safePage - 1))}
+                      onClick={() =>
+                        setPageByKind((prev) => ({
+                          ...prev,
+                          [activeToggle]: Math.max(1, safePage - 1),
+                        }))
+                      }
                       className="px-3 py-1 rounded-lg bg-slate-950 border border-white/15 text-xs font-bold disabled:opacity-40 cursor-pointer"
                     >
                       Prev Slide
@@ -363,7 +333,12 @@ export default function ArtForYouPage() {
                     <button
                       type="button"
                       disabled={safePage >= totalPages}
-                      onClick={() => setKindPage(activeToggle, Math.min(totalPages, safePage + 1))}
+                      onClick={() =>
+                        setPageByKind((prev) => ({
+                          ...prev,
+                          [activeToggle]: Math.min(totalPages, safePage + 1),
+                        }))
+                      }
                       className="px-3 py-1 rounded-lg bg-slate-950 border border-white/15 text-xs font-bold disabled:opacity-40 cursor-pointer"
                     >
                       Next Slide
@@ -374,7 +349,6 @@ export default function ArtForYouPage() {
             )}
           </section>
 
-          {/* 3. Centered Story at the Bottom */}
           <section className="max-w-2xl mx-auto rounded-2xl bg-black/35 border border-white/15 p-6 space-y-3">
             <h2 className="text-lg font-black text-amber-300">The Story — Ruta Made It (Art4U)</h2>
             <p className="text-sm text-white/80 leading-relaxed">
