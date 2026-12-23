@@ -12,8 +12,10 @@ import ClientSessionBanner from './components/ClientSessionBanner';
 import AdminFooterBar from './components/AdminFooterBar';
 import MonitoringPanel from './components/MonitoringPanel';
 import MembersPanel from './components/MembersPanel';
+import ArtForYouAdminManager from '@/components/admin/ArtForYouAdminManager';
 
 type SessionToggleMode = 'admin' | 'client' | 'monitoring' | 'members';
+type ExtendedAdminSection = AdminSectionId | 'art-for-you' | 'venetia';
 
 const ADMIN_USERNAME = 'the Sub-Saharan';
 const ADMIN_USER_ID = 'RG000';
@@ -32,7 +34,8 @@ export default function AdminLandingPage() {
 
   const [avatarUrl, setAvatarUrl] = useState('');
   const [sessionMode, setSessionMode] = useState<SessionToggleMode>('admin');
-  const [selectedSection, setSelectedSection] = useState<AdminSectionId | null>(null);
+  const [selectedSection, setSelectedSection] = useState<ExtendedAdminSection | null>(null);
+  const [showInlineArtManager, setShowInlineArtManager] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   useEffect(() => {
@@ -164,9 +167,42 @@ export default function AdminLandingPage() {
           {sessionMode === 'admin' && (
             <div className="space-y-4">
               <AdminSessionSlides
-                selectedSection={selectedSection}
-                onSelectSection={setSelectedSection}
+                selectedSection={selectedSection as AdminSectionId | null}
+                onSelectSection={(sec) => {
+                  setSelectedSection(sec);
+                  setShowInlineArtManager(false);
+                }}
               />
+
+              {/* Quick section toggles for Venetia & Art for You */}
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedSection((prev) => (prev === 'venetia' ? null : 'venetia'))
+                  }
+                  className={tabClass(
+                    selectedSection === 'venetia',
+                    'bg-amber-400 text-slate-950 border-amber-300'
+                  )}
+                >
+                  Venetia Desk
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedSection((prev) =>
+                      prev === 'art-for-you' ? null : 'art-for-you'
+                    )
+                  }
+                  className={tabClass(
+                    selectedSection === 'art-for-you',
+                    'bg-emerald-400 text-slate-950 border-emerald-300'
+                  )}
+                >
+                  Art for You (Ruta Made It)
+                </button>
+              </div>
 
               {selectedSection === 'mr-universe' && (
                 <div className="rounded-2xl bg-slate-950 border border-amber-500/30 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -226,6 +262,78 @@ export default function AdminLandingPage() {
                       Client View
                     </Link>
                   </div>
+                </div>
+              )}
+
+              {selectedSection === 'venetia' && (
+                <div className="rounded-2xl bg-slate-950 border border-amber-500/30 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-amber-400">
+                      Venetia Backend
+                    </span>
+                    <h2 className="text-lg font-black text-white">
+                      Apps, Accounts, Documents, Writing, Forex &amp; Cloud
+                    </h2>
+                    <p className="text-xs text-slate-400">
+                      Manage catalog listings and buyer chat threads.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <Link
+                      href="/admin/venetia"
+                      className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition"
+                    >
+                      Open Venetia Admin &rarr;
+                    </Link>
+                    <Link
+                      href="/mr-universe/venetia"
+                      className="px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-amber-400 text-amber-300 text-xs font-bold transition"
+                    >
+                      Client View
+                    </Link>
+                  </div>
+                </div>
+              )}
+
+              {selectedSection === 'art-for-you' && (
+                <div className="rounded-2xl bg-slate-950 border border-emerald-500/30 p-5 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-400">
+                        Art for You Backend
+                      </span>
+                      <h2 className="text-lg font-black text-white">
+                        Music Videos, Series Script &amp; Stills
+                      </h2>
+                      <p className="text-xs text-slate-400">
+                        Edit directly here or open the standalone `/admin/art-for-you` page once
+                        deployed.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setShowInlineArtManager((prev) => !prev)}
+                        className="px-4 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-extrabold transition cursor-pointer"
+                      >
+                        {showInlineArtManager ? 'Hide Editor' : 'Edit Inline'}
+                      </button>
+                      <Link
+                        href="/admin/art-for-you"
+                        className="px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-emerald-400 text-emerald-300 text-xs font-bold transition"
+                      >
+                        Dedicated Route
+                      </Link>
+                      <Link
+                        href="/art-for-you"
+                        className="px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-amber-400 text-amber-300 text-xs font-bold transition"
+                      >
+                        Client View
+                      </Link>
+                    </div>
+                  </div>
+
+                  {showInlineArtManager && <ArtForYouAdminManager />}
                 </div>
               )}
             </div>
