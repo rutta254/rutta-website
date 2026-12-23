@@ -8,7 +8,11 @@ const CACHE_MS = 30_000;
 let cache: { at: number; prices: Record<string, string | null> } | null = null;
 
 export async function GET() {
-  const apiKey = process.env.TWELVE_DATA_API_KEY;
+  const apiKey = (
+    process.env.TWELVE_DATA_API_KEY ||
+    process.env.TWELVEDATA_API_KEY
+  )?.trim();
+
   if (!apiKey) {
     return NextResponse.json({ error: 'Market feed is not configured.' }, { status: 503 });
   }
@@ -21,18 +25,22 @@ export async function GET() {
     const res = await fetch(
       `https://api.twelvedata.com/price?symbol=${encodeURIComponent(
         SYMBOLS.join(',')
-      )}&apikey=${apiKey}`,
+      )}&apikey=${encodeURIComponent(apiKey)}`,
       { cache: 'no-store' }
     );
     const data = await res.json();
 
-    if (!data || data.code) {
-      return NextResponse.json({ error: 'Market feed unavailable.' }, { status: 502 });
+    if (!res.ok || !data || data.status === 'error' || data.code) {
+      return NextResponse.json(
+        { error: data?.message || 'Market feed unavailable.' },
+        { status: 502 }
+      );
     }
 
     const prices: Record<string, string | null> = {};
     for (const symbol of SYMBOLS) {
-      prices[symbol] = data[symbol]?.price ?? null;
+      const entry = data[symbol];
+      prices[symbol] = entry && !entry.code ? (entry.price ?? null) : null;
     }
 
     cache = { at: Date.now(), prices };
