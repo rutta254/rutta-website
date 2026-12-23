@@ -296,18 +296,22 @@ export default function HubClient({ userProfile }: { userProfile: UserProfile })
               </div>
             </Link>
 
-            <div className={`${card} text-left space-y-3 border opacity-80`}>
-              <span className="w-12 h-12 rounded-xl border flex items-center justify-center font-black text-xs bg-emerald-500/15 border-emerald-400/30 text-emerald-300">
-                @4u
-              </span>
-              <h3 className="text-lg font-bold text-white">Art4U</h3>
-              <p className="text-sm text-white/70 leading-relaxed">
-                Creative design portfolios, modern digital galleries, and storytelling.
-              </p>
-              <span className="inline-block text-xs font-bold uppercase tracking-wider text-emerald-300">
-                Creative portfolio
-              </span>
-            </div>
+            <Link href="/art-for-you" className="group flex flex-col">
+              <div
+                className={`${card} h-full text-left space-y-3 border transition group-hover:border-emerald-400/50 group-hover:-translate-y-1`}
+              >
+                <span className="w-12 h-12 rounded-xl border flex items-center justify-center font-black text-xs bg-emerald-500/15 border-emerald-400/30 text-emerald-300">
+                  @4u
+                </span>
+                <h3 className="text-lg font-bold text-white">Art4U</h3>
+                <p className="text-sm text-white/70 leading-relaxed">
+                  Creative design portfolios, modern digital galleries, and storytelling.
+                </p>
+                <span className="inline-block text-xs font-bold uppercase tracking-wider text-emerald-300">
+                  Open Art for You &rarr;
+                </span>
+              </div>
+            </Link>
           </div>
         </Slide>
 
