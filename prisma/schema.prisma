@@ -9,26 +9,28 @@ datasource db {
 }
 
 model User {
-  id              String          @id @default(cuid())
-  clientNumber    Int?            @default(autoincrement())
-  name            String?
-  username        String?
-  email           String?         @unique
-  emailVerified   DateTime?
-  passwordHash    String?
-  image           String?
-  role            String          @default("CLIENT")
-  phone           String?
-  company         String?
-  country         String?
-  profileComplete Boolean         @default(false)
-  lastSeenAt      DateTime?
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
-  accounts        Account[]
-  sessions        Session[]
-  watchProgress   WatchProgress[]
-  movieBookmarks  MovieBookmark[]
+  id                String          @id @default(cuid())
+  clientNumber      Int?            @default(autoincrement())
+  name              String?
+  username          String?
+  email             String?         @unique
+  emailVerified     DateTime?
+  passwordHash      String?
+  image             String?
+  role              String          @default("CLIENT")
+  requestedSections String[]        @default([])
+  allowedSections   String[]        @default([])
+  phone             String?
+  company           String?
+  country           String?
+  profileComplete   Boolean         @default(false)
+  lastSeenAt        DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  accounts          Account[]
+  sessions          Session[]
+  watchProgress     WatchProgress[]
+  movieBookmarks    MovieBookmark[]
 }
 
 model Account {
@@ -283,6 +285,7 @@ model VenetiaChatMessage {
   @@index([threadId, createdAt])
   @@index([listingSlug, createdAt])
 }
+
 model ArtForYouItem {
   id           String   @id @default(cuid())
   title        String
