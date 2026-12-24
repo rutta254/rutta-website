@@ -2,19 +2,19 @@
 
 import { useState } from 'react';
 import BeamDesignTool from './BeamDesignTool';
-import FoundationTool from '../AnalysisSection/FoundationAnalysisTool';
-import ColumnTool from '../AnalysisSection/ColumnAnalysisTool';
-import SlabTool from '../AnalysisSection/SlabAnalysisTool';
+import ColumnDesignTool from './ColumnDesignTool';
+import SlabDesignTool from './SlabDesignTool';
+import FoundationDesignTool from './FoundationDesignTool';
 import WallTool from '../AnalysisSection/WallAnalysisTool';
 import TrussTool from '../AnalysisSection/TrussAnalysisTool';
 import FrameTool from '../AnalysisSection/FrameAnalysisTool';
 
-// Only beams need their own design tool; the others already check the member as they analyse it
+// Foundations, beams, columns and slabs have their own design tools. The rest use the analysis tools until they are built
 const ELEMENTS = [
-  { id: 'foundation', label: 'Foundations', Tool: FoundationTool },
+  { id: 'foundation', label: 'Foundations', Tool: FoundationDesignTool },
   { id: 'beam', label: 'Beams', Tool: BeamDesignTool },
-  { id: 'column', label: 'Columns', Tool: ColumnTool },
-  { id: 'slab', label: 'Slabs', Tool: SlabTool },
+  { id: 'column', label: 'Columns', Tool: ColumnDesignTool },
+  { id: 'slab', label: 'Slabs', Tool: SlabDesignTool },
   { id: 'wall', label: 'Walls', Tool: WallTool },
   { id: 'truss', label: 'Trusses', Tool: TrussTool },
   { id: 'frame', label: 'Frames', Tool: FrameTool },
@@ -23,9 +23,9 @@ const ELEMENTS = [
 type ElementType = (typeof ELEMENTS)[number]['id'];
 
 export default function DesignSection() {
-  const [active, setActive] = useState<ElementType>('foundation');
-  // Tools stay loaded once opened, so their inputs and results are kept
-  const [opened, setOpened] = useState<ElementType[]>(['foundation']);
+  const [active, setActive] = useState<ElementType>('beam');
+  // Tools stay loaded once opened, so their inputs are kept
+  const [opened, setOpened] = useState<ElementType[]>(['beam']);
 
   const open = (id: ElementType) => {
     setActive(id);

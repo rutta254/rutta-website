@@ -1,7 +1,8 @@
 // Foundation checks and reinforcement. Rigid footing, linear soil pressure.
 // Units: plan sizes and depths in mm unless named _m, loads kN and kNm, stresses MPa, soil kPa.
 
-export type Code = 'ACI318' | 'EC2';
+import { CODES, type Code } from './beamDesign';
+export type { Code };
 export type Kind = 'pad' | 'strip' | 'combined' | 'trapezoidal' | 'strap';
 
 export interface FoundationInput {
@@ -20,7 +21,6 @@ export function designFoundation(i: FoundationInput) {
   };
   const { kind } = i;
   const two = kind === 'combined' || kind === 'trapezoidal' || kind === 'strap';
-  const ec = i.code === 'EC2';
   need(i.B > 0 && i.H > 0 && i.cover > 0 && i.bar > 0, 'Enter the footing width, thickness, cover and bar size');
   need(kind === 'strip' || i.L > 0, 'Enter the footing length');
   need(i.cB > 0 && (kind === 'strip' || i.cL > 0), 'Enter the column or wall size');
@@ -32,11 +32,15 @@ export function designFoundation(i: FoundationInput) {
   const dB = dL - i.bar;
   need(dB > 100, 'The footing is too thin for this cover and bar size');
 
-  const factor = (dead: number, live: number) =>
-    ec ? 1.35 * dead + 1.5 * live : Math.max(1.4 * dead, 1.2 * dead + 1.6 * live);
+  const { code } = i;
+  const rules = CODES[code];
+  const factor = (dead: number, live: number) => Math.max(rules.deadOnly * dead, rules.dead * dead + rules.live * live);
   const overburden = (24 * i.H + i.gamma * (i.depth - i.H)) / 1000; // kPa from footing and soil on it
-  const fcd = ec ? (0.85 * i.fc) / 1.5 : 0.85 * i.fc;
-  const fs = ec ? i.fy / 1.15 : i.fy;
+  const k1 = Math.max(0.67, 0.85 - 0.0015 * i.fc);
+  // Stress block stress, steel design stress and bending capacity factor
+  const fcd = { ACI318: 0.85 * i.fc, EC2: (0.85 * i.fc) / 1.5, BS8110: 0.45 * i.fc, IS456: (0.36 / 0.84) * i.fc, AS3600: k1 * i.fc, CSA: k1 * 0.65 * i.fc }[code];
+  const fs = { ACI318: i.fy, EC2: i.fy / 1.15, BS8110: 0.95 * i.fy, IS456: 0.87 * i.fy, AS3600: i.fy, CSA: 0.85 * i.fy }[code];
+  const phi = code === 'ACI318' ? 0.9 : code === 'AS3600' ? 0.85 : 1;
   const barArea = (Math.PI * i.bar ** 2) / 4;
 
   const checks: { name: string; demand: number; limit: number; unit: string; pass: boolean }[] = [];
@@ -47,17 +51,36 @@ export function designFoundation(i: FoundationInput) {
 
   // Steel area per metre width (mm2) for a moment in kNm per metre
   const steelFor = (M: number, d: number) => {
-    const root = d * d - (2 * M * 1e6) / ((ec ? 1 : 0.9) * fcd * 1000);
+    const root = d * d - (2 * M * 1e6) / (phi * fcd * 1000);
     if (root <= 0) return Infinity;
     return ((d - Math.sqrt(root)) * fcd * 1000) / fs;
   };
   const minSteel = (d: number) =>
-    ec ? Math.max((0.26 * 0.3 * i.fc ** (2 / 3)) / i.fy, 0.0013) * 1000 * d : 0.0018 * 1000 * i.H;
-  // Concrete shear stress (MPa)
+    ({
+      ACI318: 1.8 * i.H,
+      EC2: Math.max((0.26 * 0.3 * i.fc ** (2 / 3)) / i.fy, 0.0013) * 1000 * d,
+      BS8110: 1.3 * i.H,
+      IS456: (i.fy >= 415 ? 1.2 : 1.5) * i.H,
+      AS3600: ((0.2 * (i.H / d) ** 2 * 0.6 * Math.sqrt(i.fc)) / i.fy) * 1000 * d,
+      CSA: 2 * i.H,
+    })[code];
+  // Concrete shear stress without links (MPa)
   const shearStress = (As: number, d: number) => {
-    if (!ec) return 0.75 * 0.17 * Math.sqrt(i.fc);
-    const k = Math.min(2, 1 + Math.sqrt(200 / d));
-    return Math.max(0.12 * k * Math.cbrt(100 * Math.min(0.02, As / (1000 * d)) * i.fc), 0.035 * k ** 1.5 * Math.sqrt(i.fc));
+    const root = Math.sqrt(i.fc);
+    const rho = Math.min(0.02, Math.max(As, 1) / (1000 * d));
+    const dv = Math.max(0.72 * i.H, 0.9 * d);
+    if (code === 'ACI318') return 0.75 * 0.17 * root;
+    if (code === 'EC2') {
+      const k = Math.min(2, 1 + Math.sqrt(200 / d));
+      return Math.max(0.12 * k * Math.cbrt(100 * rho * i.fc), 0.035 * k ** 1.5 * root);
+    }
+    if (code === 'BS8110') return (0.79 * Math.cbrt(100 * rho) * Math.max(0.67, (400 / d) ** 0.25) * Math.cbrt(Math.min(i.fc, 40) / 25)) / 1.25;
+    if (code === 'IS456') {
+      const beta = Math.max(1, (0.8 * i.fc) / (689 * rho));
+      return (0.85 * Math.sqrt(0.8 * i.fc) * (Math.sqrt(1 + 5 * beta) - 1)) / (6 * beta);
+    }
+    if (code === 'AS3600') return 0.75 * Math.min(200 / (1000 + 1.3 * dv), 0.1) * root * (dv / d);
+    return 0.65 * (i.H <= 350 ? 0.21 : 230 / (1000 + dv)) * root * (dv / d);
   };
 
   // Designs one layer of bars and adds it to the schedule. Returns the area provided per metre.
@@ -92,11 +115,22 @@ export function designFoundation(i: FoundationInput) {
         : i.cL * i.cB + 2 * r * (i.cL + i.cB) + (round ? Math.PI : 4) * r * r;
       return { u, V: Math.max(0, P - (q * area) / 1e6), isEdge };
     };
-    if (!ec) {
+    if (code !== 'EC2' && code !== 'BS8110') {
       const { u, V, isEdge } = at(d / 2, false);
       const ratio = Math.max(i.cL, i.cB) / Math.min(i.cL, i.cB);
-      const v = 0.75 * Math.sqrt(i.fc) * Math.min(0.33, 0.17 * (1 + 2 / ratio), 0.083 * (((isEdge ? 30 : 40) * d) / u + 2));
+      const root = Math.sqrt(i.fc);
+      const v =
+        code === 'ACI318' ? 0.75 * root * Math.min(0.33, 0.17 * (1 + 2 / ratio), 0.083 * (((isEdge ? 30 : 40) * d) / u + 2))
+        : code === 'IS456' ? 0.25 * root * Math.min(1, 0.5 + 1 / ratio)
+        : code === 'AS3600' ? 0.7 * root * Math.min(0.34, 0.17 * (1 + 2 / ratio))
+        : 0.65 * root * Math.min(0.38, 0.19 * (1 + 2 / ratio), 0.19 + ((isEdge ? 3 : 4) * d) / u);
       check(name, beta * V * (isEdge ? 1.2 : 1), (v * u * d) / 1000, 'kN');
+      return;
+    }
+    if (code === 'BS8110') {
+      const { u, V, isEdge } = at(1.5 * d, false);
+      check(name, V * Math.max(beta, isEdge ? 1.4 : 1.15), (shearStress(As, d) * u * d) / 1000, 'kN');
+      check(`${name}, at the column face`, beta * P, (Math.min(0.8 * Math.sqrt(i.fc), 5) * 2 * (i.cL + i.cB) * d) / 1000, 'kN');
       return;
     }
     let worst = { demand: 0, limit: 1 };
@@ -196,10 +230,21 @@ export function designFoundation(i: FoundationInput) {
       const bars = n === 0 ? count : Math.max(2, Math.ceil((count * barArea) / 2 / barArea));
       schedule.push({ place, size: i.bar, spacing: null, count: bars, length, kg: (bars * length * barArea * 7850) / 1e9 });
     });
-    const maxShear = ec ? (0.5 * bw * 0.9 * d * 0.6 * (1 - i.fc / 250) * fcd) / 1000 : (0.75 * 0.83 * Math.sqrt(i.fc) * bw * d) / 1000;
+    const root = Math.sqrt(i.fc);
+    const maxShear = {
+      ACI318: 0.75 * 0.83 * root * bw * d,
+      EC2: 0.5 * bw * 0.9 * d * 0.6 * (1 - i.fc / 250) * fcd,
+      BS8110: Math.min(0.8 * root, 5) * bw * d,
+      IS456: 0.62 * root * bw * d,
+      AS3600: 0.18 * i.fc * bw * d,
+      CSA: 0.16 * i.fc * bw * d,
+    }[code] / 1000;
     check('Strap beam: maximum shear', V, maxShear, 'kN');
     const Vc = (shearStress((As * 1000) / bw, d) * bw * d) / 1000;
-    links = V <= (ec ? Vc : Vc / 2) ? 0 : ec ? (V * 1000) / (0.9 * d * fs) : Math.max((V / 0.75 - Vc / 0.75) * 1000 / (i.fy * d), (0.35 * bw) / i.fy);
+    const fsv = { ACI318: 0.75, EC2: 0.87 * 0.9, BS8110: 0.95, IS456: 0.87, AS3600: 0.75, CSA: 0.85 }[code] * i.fy;
+    links =
+      V <= (code === 'EC2' ? Vc : Vc / 2) ? 0
+      : Math.max((((code === 'EC2' ? V : V - Vc)) * 1000) / (fsv * d), (0.4 * bw) / i.fy);
     links = Math.ceil(links * 1000);
   } else {
     const L = i.L / 1000;
