@@ -173,11 +173,14 @@ model CloudMoMovie {
   streamUrl   String?
   teraboxUrl  String
   tags        String[]        @default([])
+  sortOrder   Int             @default(0)
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
   progress    WatchProgress[]
   bookmarks   MovieBookmark[]
   trailerUrl  String?
+
+  @@index([sortOrder, createdAt])
 }
 
 model WatchProgress {

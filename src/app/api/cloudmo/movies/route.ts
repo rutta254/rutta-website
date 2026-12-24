@@ -6,6 +6,8 @@ export const dynamic = 'force-dynamic';
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+type OrderEntry = { slug: string; sortOrder: number };
+
 function clean(value: unknown, max: number): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
@@ -15,6 +17,17 @@ function cleanUrl(value: unknown): string {
   if (typeof value !== 'string') return '';
   const url = value.trim().slice(0, 2000);
   return url.startsWith('https://') ? url : '';
+}
+
+function isOrderEntry(entry: unknown): entry is OrderEntry {
+  if (!entry || typeof entry !== 'object') return false;
+  const record = entry as { slug?: unknown; sortOrder?: unknown };
+  return (
+    typeof record.slug === 'string' &&
+    record.slug.trim().length > 0 &&
+    typeof record.sortOrder === 'number' &&
+    Number.isFinite(record.sortOrder)
+  );
 }
 
 // Signed-in members can browse the movies (the site's login rule covers this route).
@@ -31,7 +44,7 @@ export async function GET(req: NextRequest) {
     }
 
     const movies = await prisma.cloudMoMovie.findMany({
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
     });
     return NextResponse.json({ movies });
   } catch (err) {
@@ -73,6 +86,9 @@ export async function POST(req: NextRequest) {
         ? yearInput
         : new Date().getFullYear();
 
+    const sortOrderInput = Number(body.sortOrder);
+    const sortOrder = Number.isFinite(sortOrderInput) ? Math.round(sortOrderInput) : 0;
+
     const tags = Array.isArray(body.tags)
       ? body.tags
           .map((t: unknown) => clean(t, 40))
@@ -83,13 +99,14 @@ export async function POST(req: NextRequest) {
     const data = {
       title,
       year,
-      genre: clean(body.genre, 60) || 'General',
+      genre: clean(body.genre, 60) || 'Action',
       duration: clean(body.duration, 30) || '1h 30m',
       description: clean(body.description, 3000),
       posterUrl: cleanUrl(body.posterUrl),
       streamUrl: cleanUrl(body.streamUrl) || null,
       teraboxUrl,
       tags,
+      sortOrder,
     };
 
     const movie = await prisma.cloudMoMovie.upsert({
@@ -102,6 +119,39 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error('POST /api/cloudmo/movies error:', err);
     return NextResponse.json({ error: 'Failed to save movie' }, { status: 500 });
+  }
+}
+
+// Admin only: reorder movies in bulk or update a single movie's sortOrder/fields.
+export async function PATCH(req: NextRequest) {
+  try {
+    const { isAdmin } = await getIsAdmin();
+    if (!isAdmin) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const body = (await req.json().catch(() => null)) as { order?: unknown } | null;
+    if (!body || !Array.isArray(body.order)) {
+      return NextResponse.json(
+        { error: 'Expected { order: [{ slug, sortOrder }] }' },
+        { status: 400 }
+      );
+    }
+
+    const updates = body.order
+      .filter(isOrderEntry)
+      .map((entry) =>
+        prisma.cloudMoMovie.update({
+          where: { slug: entry.slug.trim() },
+          data: { sortOrder: Math.round(entry.sortOrder) },
+        })
+      );
+
+    await prisma.$transaction(updates);
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error('PATCH /api/cloudmo/movies error:', err);
+    return NextResponse.json({ error: 'Failed to reorder movies' }, { status: 500 });
   }
 }
 
