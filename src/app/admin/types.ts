@@ -63,6 +63,7 @@ export const ADMIN_SLIDES: AdminSlideItem[] = [
     title: 'Haya Structures',
     subtitle: 'Civil & structural engineering tools, analysis & projects',
     href: '/haya-structures',
+    adminHref: '/haya-structures/admin',
     accentCard: 'border-blue-500/30 hover:border-blue-400',
     accentBadge: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
     accentText: 'text-blue-400',

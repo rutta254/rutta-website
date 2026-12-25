@@ -88,14 +88,8 @@ export default function AdminLandingPage() {
         : 'bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-700'
     }`;
 
-  // Handle either 'art4u' or 'art-for-you' depending on AdminSectionId
-  const isArt4USelected =
-    selectedSection === ('art4u' as AdminSectionId) ||
-    selectedSection === ('art-for-you' as AdminSectionId);
-
-  const isHayaSelected =
-    selectedSection === ('haya-structures' as AdminSectionId) ||
-    selectedSection === ('haya' as AdminSectionId);
+  const isArt4USelected = selectedSection === 'art4u';
+  const isHayaSelected = selectedSection === 'haya-structures';
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between px-4 py-4 sm:px-8 sm:py-5">

@@ -16,6 +16,8 @@ export default function AdminSessionSlides({
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
       {ADMIN_SLIDES.map((slide) => {
         const isSelected = selectedSection === slide.id;
+        const targetHref = slide.adminHref ?? slide.href;
+
         return (
           <div
             key={slide.id}
@@ -27,12 +29,22 @@ export default function AdminSessionSlides({
               <h3 className={`text-lg font-extrabold truncate ${slide.accentText}`}>
                 {slide.title}
               </h3>
-              <Link
-                href={slide.href}
-                className={`inline-block px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${slide.accentBtn}`}
-              >
-                Open {slide.title} &rarr;
-              </Link>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href={targetHref}
+                  className={`inline-block px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${slide.accentBtn}`}
+                >
+                  Open {slide.title} &rarr;
+                </Link>
+                {slide.adminHref && slide.href !== slide.adminHref && (
+                  <Link
+                    href={slide.href}
+                    className="inline-block px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 bg-slate-900 border border-slate-800 hover:border-slate-700 transition"
+                  >
+                    Client
+                  </Link>
+                )}
+              </div>
             </div>
 
             {onSelectSection && (
