@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import AccessRequests from './AccessRequests';
 
 type Member = {
   id: string;
@@ -149,6 +150,7 @@ export default function MembersPanel() {
 
   return (
     <div className="space-y-4">
+      <AccessRequests />
       <form onSubmit={submitSearch} className="flex gap-2">
         <input
           type="text"

@@ -20,6 +20,8 @@ model User {
   role              String          @default("CLIENT")
   requestedSections String[]        @default([])
   allowedSections   String[]        @default([])
+  accessStatus      String?
+  accessReason      String?         @db.Text
   phone             String?
   company           String?
   country           String?

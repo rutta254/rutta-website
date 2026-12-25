@@ -1,33 +1,43 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { getIsAdmin } from '@/lib/isAdmin';
 import { SITE_SECTIONS } from '@/lib/sections';
 
-const VALID_KEYS = new Set<string>(SITE_SECTIONS.map((s) => s.key));
+export const dynamic = 'force-dynamic';
+
+const VALID = new Set<string>(SITE_SECTIONS.map((s) => s.key));
+const forbidden = () => NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+
+export async function GET() {
+  if (!(await getIsAdmin()).isAdmin) return forbidden();
+  const members = await prisma.user.findMany({
+    where: { role: { not: 'ADMIN' }, profileComplete: true },
+    orderBy: { createdAt: 'desc' },
+    select: {
+      id: true, email: true, accessStatus: true, accessReason: true,
+      requestedSections: true, allowedSections: true,
+    },
+  });
+  return NextResponse.json({ members });
+}
 
 export async function PATCH(req: NextRequest) {
-  const session = await getServerSession(authOptions);
-  if (session?.user?.role !== 'ADMIN') {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  }
+  if (!(await getIsAdmin()).isAdmin) return forbidden();
 
-  const body = await req.json().catch(() => null);
-  const userId = body?.userId;
-  const allowedSections: unknown = body?.allowedSections;
-  if (typeof userId !== 'string' || !userId || !Array.isArray(allowedSections)) {
+  const { userId, status, allowedSections } = (await req.json().catch(() => null)) ?? {};
+  if (typeof userId !== 'string' || !['APPROVED', 'REJECTED'].includes(status) || !Array.isArray(allowedSections)) {
     return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
   }
 
-  const clean = allowedSections.filter(
-    (k): k is string => typeof k === 'string' && VALID_KEYS.has(k)
-  );
-
-  const updated = await prisma.user.update({
+  await prisma.user.update({
     where: { id: userId },
-    data: { allowedSections: clean },
-    select: { id: true, requestedSections: true, allowedSections: true },
+    data: {
+      accessStatus: status,
+      allowedSections:
+        status === 'APPROVED'
+          ? allowedSections.filter((k: unknown): k is string => typeof k === 'string' && VALID.has(k))
+          : [],
+    },
   });
-
-  return NextResponse.json({ user: updated });
+  return NextResponse.json({ success: true });
 }

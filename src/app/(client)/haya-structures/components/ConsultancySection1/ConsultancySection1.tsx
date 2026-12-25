@@ -194,7 +194,7 @@ export default function ConsultancySection1() {
     setClientStatus('Sending inquiry...');
 
     try {
-      const res = await fetch('/api/consultancy', {
+      const res = await fetch('/api/inquiries', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -207,7 +207,7 @@ export default function ConsultancySection1() {
       if (!res.ok) throw new Error('Route not configured');
       setClientStatus('Logged with Haya Structures advisory desk.');
     } catch {
-      setClientStatus('Saved in this session. Connect /api/consultancy for persistent delivery.');
+      setClientStatus('Saved in this session. Connect /api/inquiries for persistent delivery.');
     }
   };
 
