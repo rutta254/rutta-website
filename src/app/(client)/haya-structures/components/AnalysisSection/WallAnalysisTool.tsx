@@ -11,7 +11,12 @@ import { analyseWall, type WallInput } from '@/lib/structural/wallSection';
 const OPTIONS = {
   code: [['ACI318', 'ACI 318'], ['EC2', 'Eurocode 2'], ['BS8110', 'BS 8110']],
   type: [['basement', 'Basement wall'], ['retaining', 'Retaining wall stem'], ['shear', 'Shear wall']],
-  support: [['pinned_pinned', 'Pinned top and bottom'], ['fixed_pinned', 'Fixed base, pinned top'], ['fixed_fixed', 'Fixed top and bottom'], ['fixed_free', 'Cantilever from base']],
+  support: [
+    ['pinned_pinned', 'Pinned top and bottom'],
+    ['fixed_pinned', 'Fixed base, pinned top'],
+    ['fixed_fixed', 'Fixed top and bottom'],
+    ['fixed_free', 'Cantilever from base'],
+  ],
 };
 
 const START: WallInput = {
@@ -46,7 +51,6 @@ function NumberField({ label, value, onChange }: { label: string; value: number;
   );
 }
 
-// Wall and reinforcement, drawn to size
 function WallView({ input }: { input: WallInput }) {
   const mountRef = useRef<HTMLDivElement>(null);
   const { length, height, thickness, cover, vSpacing, hSpacing, vDiam, hDiam, layers } = input;
@@ -122,16 +126,16 @@ function WallView({ input }: { input: WallInput }) {
     };
   }, [length, height, thickness, cover, vSpacing, hSpacing, vDiam, hDiam, layers]);
 
-  return <div ref={mountRef} id="wall-view" className="h-72 w-full overflow-hidden rounded-xl" />;
+  return <div ref={mountRef} className="wall-analysis-view h-72 w-full overflow-hidden rounded-xl" />;
 }
 
 export default function WallAnalysisTool() {
   const [input, setInput] = useState<WallInput>(START);
   const [solved, setSolved] = useState<{ key: string; data: ReturnType<typeof analyseWall> } | null>(null);
   const [error, setError] = useState('');
+  const rootRef = useRef<HTMLDivElement>(null);
 
   const key = JSON.stringify(input);
-  // Results are hidden as soon as any input changes
   const result = solved?.key === key ? solved.data : null;
   const shear = input.type === 'shear';
   const label = (name: ChoiceKey) => OPTIONS[name].find(([id]) => id === input[name])![1];
@@ -164,49 +168,31 @@ export default function WallAnalysisTool() {
     if (!result) return;
     const doc = new jsPDF();
     doc.setFontSize(14);
-    doc.text('Haya Structures: wall calculation', 14, 16);
+    doc.text('Haya Structures: wall analysis', 14, 16);
     doc.setFontSize(9);
     doc.text(`${label('code')}, ${label('type')}, ${label('support')}, ${new Date().toLocaleDateString()}`, 14, 22);
 
     autoTable(doc, {
       startY: 26,
-      head: [['Input', 'Value']],
-      body: [
-        ['Length, height, thickness', `${input.length}, ${input.height}, ${input.thickness} mm`],
-        ['Concrete, steel, cover', `${input.fc} MPa, ${input.fy} MPa, ${input.cover} mm`],
-        ['Vertical bars', `${input.vDiam} @ ${input.vSpacing} mm, ${input.layers} layer(s)`],
-        ['Horizontal bars', `${input.hDiam} @ ${input.hSpacing} mm`],
-        ['Axial load', `${input.Pu} kN`],
-        ...(shear
-          ? [['Moment, shear', `${input.Mu} kNm, ${input.Vu} kN`]]
-          : [['Soil', `friction ${input.phi} deg, ${input.gamma} kN/m3, surcharge ${input.surcharge} kPa, K = ${result.soil!.K.toFixed(3)}`]]),
-      ],
-    });
-    autoTable(doc, {
       head: [['Check', 'Value', 'Limit or capacity', 'Result']],
       body: result.checks.map((c) => [c.name, `${c.demand} ${c.unit}`, `${c.limit} ${c.unit}`, c.pass ? 'Pass' : 'Fail']),
     });
-    autoTable(doc, { head: [['Notes']], body: result.notes.map((n) => [n]) });
 
-    let y = (doc as any).lastAutoTable.finalY + 12;
-    if (y > 250) {
-      doc.addPage();
-      y = 20;
-    }
-    doc.text('Checked by: ______________________', 14, y);
-    doc.text('Signature and date: ______________________', 110, y);
-
-    const canvas = document.querySelector<HTMLCanvasElement>('#wall-view canvas');
+    const canvas = rootRef.current?.querySelector<HTMLCanvasElement>('.wall-analysis-view canvas');
     if (canvas) {
       doc.addPage();
       doc.addImage(canvas.toDataURL('image/png'), 'PNG', 14, 14, 182, (182 * canvas.height) / canvas.width);
     }
-    doc.save('Haya_wall_calculation.pdf');
+    doc.save('Haya_wall_analysis.pdf');
   };
 
   return (
-    <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 lg:grid-cols-[360px_1fr]">
+    <div ref={rootRef} className="mx-auto grid max-w-6xl grid-cols-1 gap-6 lg:grid-cols-[360px_1fr]">
       <div className={`${CARD} space-y-4 self-start`}>
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-semibold uppercase tracking-wider text-sky-400">Analysis & Check</span>
+          <span className="text-xs text-slate-500">Manual run</span>
+        </div>
         {select('Design code', 'code')}
         {select('Wall type', 'type')}
         {select('Support', 'support')}
@@ -270,11 +256,6 @@ export default function WallAnalysisTool() {
                   </span>
                 </div>
               ))}
-              <ul className="space-y-1 text-xs text-amber-300">
-                {result.notes.map((n) => (
-                  <li key={n}>{n}</li>
-                ))}
-              </ul>
             </div>
 
             {result.soil &&

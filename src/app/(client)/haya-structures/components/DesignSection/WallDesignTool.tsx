@@ -9,10 +9,10 @@ import {
   designWall,
   suggestWallThickness,
   WALL_CODES,
-  type Support,
   type WallCode,
   type WallDesignInput,
   type WallDesignResult,
+  type WallSupport,
   type WallType,
 } from '@/lib/structural/wallDesign';
 
@@ -22,7 +22,7 @@ const WALL_TYPES: { id: WallType; label: string }[] = [
   { id: 'retaining', label: 'Retaining' },
 ];
 
-const SUPPORTS: { id: Support; label: string }[] = [
+const SUPPORTS: { id: WallSupport; label: string }[] = [
   { id: 'pinned_pinned', label: 'Pinned-pinned' },
   { id: 'fixed_free', label: 'Cantilever' },
   { id: 'fixed_fixed', label: 'Fixed-fixed' },
@@ -30,36 +30,17 @@ const SUPPORTS: { id: Support; label: string }[] = [
 ];
 
 const START: WallDesignInput = {
-  code: 'EC2',
-  type: 'shear',
-  support: 'fixed_free',
-  length: 4.0,
-  height: 3.2,
-  thickness: 250,
-  cover: 30,
-  layers: 2,
-  phi: 30,
-  gamma: 18,
-  surcharge: 10,
-  fc: 30,
-  fy: 500,
-  Pu: 900,
-  Mu: 350,
-  Vu: 240,
-  vDiam: 16,
-  vSpacing: 200,
-  hDiam: 12,
-  hSpacing: 200,
+  code: 'EC2', type: 'shear', support: 'fixed_free', length: 4.0, height: 3.2, thickness: 250,
+  cover: 30, layers: 2, phi: 30, gamma: 18, surcharge: 10, fc: 30, fy: 500,
+  Pu: 900, Mu: 350, Vu: 240, vDiam: 16, vSpacing: 200, hDiam: 12, hSpacing: 200,
 };
 
 type NumKey = Exclude<keyof WallDesignInput, 'code' | 'type' | 'support' | 'layers'>;
 
-const CARD = 'rounded-2xl border border-slate-800 bg-slate-900/70 p-5';
+const CARD = 'rounded-2xl border border-emerald-900/50 bg-slate-900/80 p-5';
 const pill = (on: boolean) =>
   `rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all ${
-    on
-      ? 'border-sky-500 bg-sky-500 text-slate-950'
-      : 'border-slate-800 bg-slate-950 text-slate-300 hover:border-sky-400'
+    on ? 'border-emerald-400 bg-emerald-400 text-slate-950' : 'border-slate-800 bg-slate-950 text-slate-300 hover:border-emerald-400'
   }`;
 
 function NumberField({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
@@ -76,7 +57,7 @@ function NumberField({ label, value, onChange }: { label: string; value: number;
           onChange(e.target.value === '' ? NaN : Number(e.target.value));
         }}
         onBlur={() => setDraft(null)}
-        className="mt-1 w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-sky-400 focus:outline-none"
+        className="mt-1 w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-2 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
       />
     </label>
   );
@@ -84,16 +65,7 @@ function NumberField({ label, value, onChange }: { label: string; value: number;
 
 function WallCage({ input }: { input: WallDesignInput }) {
   const mountRef = useRef<HTMLDivElement>(null);
-  const key = JSON.stringify([
-    input.length,
-    input.height,
-    input.thickness,
-    input.layers,
-    input.vDiam,
-    input.vSpacing,
-    input.hDiam,
-    input.hSpacing,
-  ]);
+  const key = JSON.stringify([input.length, input.height, input.thickness, input.layers, input.vDiam, input.vSpacing, input.hDiam, input.hSpacing]);
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -129,19 +101,14 @@ function WallCage({ input }: { input: WallDesignInput }) {
     };
 
     add(L, H, t, 0, 0, 0, 0x94a3b8, 0.18);
-
     const c = Math.min(input.cover / 1000, t * 0.35);
     const zOffsets = input.layers === 2 ? [-t / 2 + c, t / 2 - c] : [0];
     const vStep = Math.max(input.vSpacing / 1000, 0.12);
     const hStep = Math.max(input.hSpacing / 1000, 0.12);
 
     for (const z of zOffsets) {
-      for (let x = -L / 2 + c; x <= L / 2 - c + 1e-6; x += vStep) {
-        add(vR, H - 2 * c, vR, x, 0, z, 0xf87171);
-      }
-      for (let y = -H / 2 + c; y <= H / 2 - c + 1e-6; y += hStep) {
-        add(L - 2 * c, hR, hR, 0, y, z, 0x38bdf8);
-      }
+      for (let x = -L / 2 + c; x <= L / 2 - c + 1e-6; x += vStep) add(vR, H - 2 * c, vR, x, 0, z, 0xf87171);
+      for (let y = -H / 2 + c; y <= H / 2 - c + 1e-6; y += hStep) add(L - 2 * c, hR, hR, 0, y, z, 0x38bdf8);
     }
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -174,38 +141,36 @@ function WallCage({ input }: { input: WallDesignInput }) {
     };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return <div ref={mountRef} className="wall-cage h-80 w-full overflow-hidden rounded-xl" />;
+  return <div ref={mountRef} className="wall-design-cage h-72 w-full overflow-hidden rounded-xl" />;
 }
 
-function Drawings({ input, design }: { input: WallDesignInput; design: WallDesignResult }) {
+function SectionSketch({ input, design }: { input: WallDesignInput; design: WallDesignResult }) {
   const t = input.thickness;
   const pad = t * 0.25;
   const zOffsets = input.layers === 2 ? [input.cover + input.vDiam / 2, t - input.cover - input.vDiam / 2] : [t / 2];
 
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-[1fr_220px]">
-      <svg viewBox="0 0 620 220" className="w-full" role="img" aria-label="Wall elevation">
-        <rect x="130" y="24" width="360" height="150" fill="#334155" stroke="#94a3b8" />
-        {Array.from({ length: Math.min(18, Math.floor((input.length * 1000) / input.vSpacing) + 1) }, (_, n) => {
-          const x = 138 + n * (344 / 17);
-          return <line key={x} x1={x} y1="30" x2={x} y2="168" stroke="#f87171" strokeWidth="1.5" />;
-        })}
-        {Array.from({ length: 6 }, (_, n) => {
-          const y = 38 + n * 24;
-          return <line key={y} x1="136" y1={y} x2="484" y2={y} stroke="#38bdf8" strokeWidth="1.5" />;
-        })}
-        <text x="310" y="204" fill="#94a3b8" fontSize="13" textAnchor="middle">
-          {input.length} m × {input.height} m · V: T{input.vDiam}@{input.vSpacing} · H: T{input.hDiam}@{input.hSpacing}
+      <svg viewBox="0 0 620 190" className="w-full" role="img" aria-label="Wall detailing elevation">
+        <rect x="130" y="20" width="360" height="135" fill="#1e293b" stroke="#34d399" />
+        {Array.from({ length: 14 }, (_, n) => (
+          <line key={n} x1={142 + n * 26} y1="26" x2={142 + n * 26} y2="148" stroke="#f87171" strokeWidth="1.5" />
+        ))}
+        {Array.from({ length: 5 }, (_, n) => (
+          <line key={n} x1="136" y1={38 + n * 25} x2="484" y2={38 + n * 25} stroke="#38bdf8" strokeWidth="1.5" />
+        ))}
+        <text x="310" y="176" fill="#94a3b8" fontSize="13" textAnchor="middle">
+          Schedule: V T{input.vDiam}@{input.vSpacing} · H T{input.hDiam}@{input.hSpacing} ({input.layers} layer{input.layers > 1 ? 's' : ''})
         </text>
       </svg>
 
-      <svg viewBox={`${-pad} ${-pad} ${t + 2 * pad} ${t + 2 * pad}`} className="h-56 w-full" role="img" aria-label="Wall cross-section">
-        <rect x={0} y={0} width={t} height={t} fill="#334155" stroke="#94a3b8" strokeWidth={t / 120} />
+      <svg viewBox={`${-pad} ${-pad} ${t + 2 * pad} ${t + 2 * pad}`} className="h-48 w-full" role="img" aria-label="Wall detailing section">
+        <rect x={0} y={0} width={t} height={t} fill="#1e293b" stroke="#34d399" strokeWidth={t / 120} />
         {zOffsets.map((z) => (
           <circle key={z} cx={z} cy={t / 2} r={Math.max(input.vDiam / 2, 6)} fill="#f87171" />
         ))}
         <text x={t / 2} y={t + pad * 0.75} fill="#e2e8f0" fontSize={t / 12} textAnchor="middle">
-          t = {t} mm ({design.analysis.pass ? 'PASS' : 'CHECK'})
+          t={t}mm · {design.analysis.pass ? 'OK' : 'REVISE'}
         </text>
       </svg>
     </div>
@@ -229,14 +194,12 @@ export default function WallDesignTool({ initialInput }: { initialInput?: Partia
     setNote('');
     setInput((prev) => ({ ...prev, [key]: value }));
   };
-  const field = (key: NumKey, label: string) => (
-    <NumberField label={label} value={input[key]} onChange={(v) => set(key, v)} />
-  );
+  const field = (key: NumKey, label: string) => <NumberField label={label} value={input[key]} onChange={(v) => set(key, v)} />;
 
   const suggest = () => {
     const t = suggestWallThickness(input);
     if (t) set('thickness', t);
-    setNote(t ? `Thickness set to ${t} mm.` : 'No thickness up to 900 mm passed all checks.');
+    setNote(t ? `Suggested thickness: ${t} mm.` : 'No thickness up to 900 mm passed all checks.');
   };
 
   const works = design !== null && design.problems.length === 0;
@@ -245,20 +208,17 @@ export default function WallDesignTool({ initialInput }: { initialInput?: Partia
     if (!design) return;
     const doc = new jsPDF();
     doc.setFontSize(14);
-    doc.text('Haya Structures: wall design', 14, 16);
-    doc.setFontSize(9);
-    doc.text(`${WALL_CODES[input.code].name}, ${input.type}, ${new Date().toLocaleDateString()}`, 14, 22);
+    doc.text('Haya Structures: wall design & detailing', 14, 16);
     autoTable(doc, {
-      startY: 26,
-      head: [['Check', 'Demand', 'Limit', 'Status']],
-      body: design.analysis.checks.map((c) => [
-        c.name,
-        `${c.demand} ${c.unit}`.trim(),
-        `${c.limit} ${c.unit}`.trim(),
-        c.pass ? 'PASS' : 'FAIL',
-      ]),
+      startY: 22,
+      head: [['Item', 'Required / Basis', 'Provided']],
+      body: [
+        ['Vertical steel', `${design.asVertReq.toFixed(0)} mm²/m`, `${design.asVertProv.toFixed(0)} mm²/m (T${input.vDiam}@${input.vSpacing})`],
+        ['Horizontal steel', `${design.asHorizReq.toFixed(0)} mm²/m`, `${design.asHorizProv.toFixed(0)} mm²/m (T${input.hDiam}@${input.hSpacing})`],
+        ['Quantities', `${WALL_CODES[input.code].name} ${input.thickness} mm`, `${design.concreteM3.toFixed(2)} m³, ${design.steelKg.toFixed(0)} kg`],
+      ],
     });
-    const canvas = rootRef.current?.querySelector<HTMLCanvasElement>('.wall-cage canvas');
+    const canvas = rootRef.current?.querySelector<HTMLCanvasElement>('.wall-design-cage canvas');
     if (canvas) {
       const y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8;
       doc.addImage(canvas.toDataURL('image/png'), 'PNG', 14, y, 182, (182 * canvas.height) / canvas.width);
@@ -270,7 +230,7 @@ export default function WallDesignTool({ initialInput }: { initialInput?: Partia
     <div ref={rootRef} className="mx-auto max-w-6xl space-y-6">
       <div className="flex flex-wrap justify-center gap-2">
         {(Object.keys(WALL_CODES) as WallCode[]).map((id) => (
-          <button key={id} type="button" aria-pressed={input.code === id} onClick={() => set('code', id)} className={pill(input.code === id)}>
+          <button key={id} type="button" onClick={() => set('code', id)} className={pill(input.code === id)}>
             {WALL_CODES[id].name}
           </button>
         ))}
@@ -278,29 +238,30 @@ export default function WallDesignTool({ initialInput }: { initialInput?: Partia
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[340px_1fr]">
         <div className={`${CARD} space-y-4 self-start`}>
-          <div className="space-y-2">
-            <h3 className="text-sm font-bold text-white">1. Type & support</h3>
-            <div className="flex flex-wrap gap-1.5">
-              {WALL_TYPES.map((t) => (
-                <button key={t.id} type="button" onClick={() => set('type', t.id)} className={pill(input.type === t.id)}>
-                  {t.label}
-                </button>
-              ))}
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {SUPPORTS.map((s) => (
-                <button key={s.id} type="button" onClick={() => set('support', s.id)} className={pill(input.support === s.id)}>
-                  {s.label}
-                </button>
-              ))}
-            </div>
-            <div className="flex gap-2">
-              {([1, 2] as const).map((n) => (
-                <button key={n} type="button" onClick={() => set('layers', n)} className={pill(input.layers === n)}>
-                  {n} layer{n > 1 ? 's' : ''}
-                </button>
-              ))}
-            </div>
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-emerald-400">Design & Detailing</span>
+            <span className="text-xs text-slate-400">Live sizing</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {WALL_TYPES.map((t) => (
+              <button key={t.id} type="button" onClick={() => set('type', t.id)} className={pill(input.type === t.id)}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {SUPPORTS.map((s) => (
+              <button key={s.id} type="button" onClick={() => set('support', s.id)} className={pill(input.support === s.id)}>
+                {s.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            {([1, 2] as const).map((n) => (
+              <button key={n} type="button" onClick={() => set('layers', n)} className={pill(input.layers === n)}>
+                {n} layer{n > 1 ? 's' : ''}
+              </button>
+            ))}
           </div>
 
           <div className="grid grid-cols-2 gap-2 border-t border-slate-800 pt-3">
@@ -321,7 +282,7 @@ export default function WallDesignTool({ initialInput }: { initialInput?: Partia
               <>
                 {field('phi', 'Soil φ (deg)')}
                 {field('gamma', 'γ (kN/m³)')}
-                {field('surcharge', 'Surcharge (kN/m²)')}
+                {field('surcharge', 'Surcharge (kPa)')}
               </>
             )}
           </div>
@@ -329,7 +290,7 @@ export default function WallDesignTool({ initialInput }: { initialInput?: Partia
           <button
             type="button"
             onClick={suggest}
-            className="w-full rounded-full border border-sky-500 py-2 text-sm font-bold text-sky-400 hover:bg-sky-500 hover:text-slate-950"
+            className="w-full rounded-full border border-emerald-400 py-2 text-sm font-bold text-emerald-300 hover:bg-emerald-400 hover:text-slate-950"
           >
             Suggest thickness
           </button>
@@ -341,57 +302,39 @@ export default function WallDesignTool({ initialInput }: { initialInput?: Partia
           {design && (
             <>
               <div className={CARD}>
-                <WallCage input={input} />
-                <p className="mt-2 text-center text-xs text-slate-500">Red: vertical bars. Blue: horizontal bars. Drag to rotate.</p>
+                <SectionSketch input={input} design={design} />
               </div>
               <div className={CARD}>
-                <Drawings input={input} design={design} />
+                <WallCage input={input} />
               </div>
               <div className={`${CARD} space-y-3`}>
                 <p className={`text-center text-lg font-extrabold ${works ? 'text-emerald-400' : 'text-red-400'}`}>
-                  {works ? 'Wall checks pass' : 'Revise wall section or reinforcement'}
+                  {works ? 'Detailing checks pass' : 'Revise thickness or bar schedule'}
                 </p>
                 {design.problems.map((p) => (
                   <p key={p} className="text-sm text-red-400">{p}</p>
                 ))}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-sm">
+                <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
                   <div className="rounded-xl border border-slate-800 bg-slate-950 p-3">
-                    <div className="text-slate-400">Vert steel (prov / min)</div>
-                    <div className="font-bold text-white">
-                      {design.asVertProv.toFixed(0)} / {design.asVertReq.toFixed(0)} mm²/m
-                    </div>
+                    <div className="text-slate-400">Vertical steel</div>
+                    <div className="font-bold text-white">{design.asVertProv.toFixed(0)} / {design.asVertReq.toFixed(0)} mm²/m</div>
                   </div>
                   <div className="rounded-xl border border-slate-800 bg-slate-950 p-3">
-                    <div className="text-slate-400">Horiz steel (prov / min)</div>
-                    <div className="font-bold text-white">
-                      {design.asHorizProv.toFixed(0)} / {design.asHorizReq.toFixed(0)} mm²/m
-                    </div>
+                    <div className="text-slate-400">Horizontal steel</div>
+                    <div className="font-bold text-white">{design.asHorizProv.toFixed(0)} / {design.asHorizReq.toFixed(0)} mm²/m</div>
                   </div>
                   <div className="rounded-xl border border-slate-800 bg-slate-950 p-3">
-                    <div className="text-slate-400">Quantities</div>
-                    <div className="font-bold text-white">
-                      {design.concreteM3.toFixed(2)} m³ · {design.steelKg.toFixed(0)} kg
-                    </div>
+                    <div className="text-slate-400">Concrete & steel</div>
+                    <div className="font-bold text-white">{design.concreteM3.toFixed(2)} m³ · {design.steelKg.toFixed(0)} kg</div>
                   </div>
                 </div>
-                <div className="space-y-1 pt-1">
-                  {design.analysis.checks.map((c) => (
-                    <div key={c.name} className="flex justify-between border-b border-slate-800 pb-1.5 text-xs">
-                      <span className="text-slate-300">{c.name}</span>
-                      <span className={c.pass ? 'text-emerald-400' : 'text-red-400'}>
-                        {c.demand} / {c.limit} {c.unit}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-                <p className="text-xs text-slate-500">{design.notes.join(' ')}</p>
-                <div className="text-center">
+                <div className="text-center pt-1">
                   <button
                     type="button"
                     onClick={downloadPdf}
-                    className="rounded-full bg-sky-500 px-6 py-2.5 text-sm font-bold text-slate-950 hover:bg-sky-400"
+                    className="rounded-full bg-emerald-400 px-6 py-2.5 text-sm font-bold text-slate-950 hover:bg-emerald-300"
                   >
-                    Download PDF
+                    Download Detailing PDF
                   </button>
                 </div>
               </div>

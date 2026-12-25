@@ -1,37 +1,35 @@
 // Reinforced concrete wall design (shear, basement, retaining).
-// Units: mm for sizes/spacings, m for length/height, kN, kNm, MPa.
+// UI units: m for length/height, mm for thickness/cover/bars/spacing, kN, kNm, MPa.
 
-import { analyseWall, type Support, type WallInput as WallAnalysisInput, type WallType } from './wall';
+import { analyseWall, type WallInput as WallSectionInput } from '@/lib/structural/wallSection';
 
 export type WallCode = 'ACI318' | 'EC2' | 'BS8110';
-export type { Support, WallType };
+export type WallType = 'basement' | 'retaining' | 'shear';
+export type WallSupport = 'pinned_pinned' | 'fixed_pinned' | 'fixed_fixed' | 'fixed_free';
 
-export const WALL_CODES: Record<
-  WallCode,
-  { name: string; cube: boolean; gammaC: number; gammaS: number; deadFactor: number; liveFactor: number }
-> = {
-  ACI318: { name: 'ACI 318', cube: false, gammaC: 1.0, gammaS: 1 / 0.9, deadFactor: 1.2, liveFactor: 1.6 },
-  EC2: { name: 'Eurocode 2', cube: false, gammaC: 1.5, gammaS: 1.15, deadFactor: 1.35, liveFactor: 1.5 },
-  BS8110: { name: 'BS 8110', cube: true, gammaC: 1.5, gammaS: 1.05, deadFactor: 1.4, liveFactor: 1.6 },
+export const WALL_CODES: Record<WallCode, { name: string; cube: boolean }> = {
+  ACI318: { name: 'ACI 318', cube: false },
+  EC2: { name: 'Eurocode 2', cube: false },
+  BS8110: { name: 'BS 8110', cube: true },
 };
 
 export interface WallDesignInput {
   code: WallCode;
   type: WallType;
-  support: Support;
+  support: WallSupport;
   length: number;      // m
   height: number;      // m
   thickness: number;   // mm
   cover: number;       // mm
   layers: 1 | 2;
-  phi: number;         // deg (soil friction angle)
+  phi: number;         // deg
   gamma: number;       // kN/m³
-  surcharge: number;   // kN/m²
+  surcharge: number;   // kPa
   fc: number;          // MPa
   fy: number;          // MPa
-  Pu: number;          // kN (total axial load)
-  Mu: number;          // kNm (in-plane moment for shear wall)
-  Vu: number;          // kN (in-plane shear for shear wall)
+  Pu: number;          // kN
+  Mu: number;          // kNm
+  Vu: number;          // kN
   vDiam: number;       // mm
   vSpacing: number;    // mm
   hDiam: number;       // mm
@@ -40,21 +38,20 @@ export interface WallDesignInput {
 
 export interface WallDesignResult {
   analysis: ReturnType<typeof analyseWall>;
-  asVertReq: number;   // mm²/m (both faces combined)
+  asVertReq: number;   // mm²/m
   asVertProv: number;  // mm²/m
   asHorizReq: number;  // mm²/m
   asHorizProv: number; // mm²/m
   concreteM3: number;
   steelKg: number;
   problems: string[];
-  notes: string[];
 }
 
 function need(ok: boolean, message: string): asserts ok {
   if (!ok) throw new Error(message);
 }
 
-export function toWallAnalysisInput(i: WallDesignInput): WallAnalysisInput {
+export function toWallSectionInput(i: WallDesignInput): WallSectionInput {
   return {
     code: i.code,
     type: i.type,
@@ -84,10 +81,9 @@ export function designWall(i: WallDesignInput): WallDesignResult {
   need(i.thickness >= 100 && i.thickness <= 2000, 'Thickness must be 100 to 2000 mm');
   need(i.cover > 0 && i.vDiam >= 8 && i.hDiam >= 8, 'Enter valid cover and bar diameters');
   need(i.vSpacing >= 50 && i.hSpacing >= 50, 'Bar spacing must be at least 50 mm');
-  need(i.fc >= 15 && i.fc <= 80 && i.fy >= 250 && i.fy <= 600, 'Check concrete (15–80 MPa) and steel (250–600 MPa)');
+  need(i.fc > 0 && i.fc <= 80 && i.fy >= 250 && i.fy <= 600, 'Check concrete and steel strengths');
 
-  const analysis = analyseWall(toWallAnalysisInput(i));
-  const rules = WALL_CODES[i.code];
+  const analysis = analyseWall(toWallSectionInput(i));
 
   const vArea = (Math.PI * i.vDiam ** 2) / 4;
   const hArea = (Math.PI * i.hDiam ** 2) / 4;
@@ -101,38 +97,21 @@ export function designWall(i: WallDesignInput): WallDesignResult {
 
   const problems: string[] = [];
   for (const c of analysis.checks) {
-    if (!c.pass) {
-      problems.push(`${c.name}: demand ${c.demand} ${c.unit} exceeds/fails limit ${c.limit} ${c.unit}.`);
-    }
+    if (!c.pass) problems.push(`\${c.name}: ${c.demand}${c.unit} vs limit ${c.limit}${c.unit}`);
   }
   if (asVertProv < asVertReq) {
-    problems.push(`Vertical steel provided (${asVertProv.toFixed(0)} mm²/m) is below minimum (${asVertReq.toFixed(0)} mm²/m).`);
+    problems.push(`Vertical steel: needs ${asVertReq.toFixed(0)} mm²/m, provided${asVertProv.toFixed(0)} mm²/m`);
   }
   if (asHorizProv < asHorizReq) {
-    problems.push(`Horizontal steel provided (${asHorizProv.toFixed(0)} mm²/m) is below minimum (${asHorizReq.toFixed(0)} mm²/m).`);
+    problems.push(`Horizontal steel: needs ${asHorizReq.toFixed(0)} mm²/m, provided${asHorizProv.toFixed(0)} mm²/m`);
   }
 
-  const concreteM3 = (i.length * i.height * i.thickness) / 1e3;
+  const concreteM3 = i.length * i.height * (i.thickness / 1000);
   const vertBars = (Math.floor((i.length * 1000) / i.vSpacing) + 1) * i.layers;
   const horizBars = (Math.floor((i.height * 1000) / i.hSpacing) + 1) * i.layers;
   const steelKg = (vertBars * i.height * vArea + horizBars * i.length * hArea) * 7850e-6;
 
-  const notes = [
-    ...analysis.notes,
-    `Factors (${rules.name}): γc/φ basis mapped for ${rules.cube ? 'cube' : 'cylinder'} concrete strength.`,
-  ];
-
-  return {
-    analysis,
-    asVertReq,
-    asVertProv,
-    asHorizReq,
-    asHorizProv,
-    concreteM3,
-    steelKg,
-    problems,
-    notes,
-  };
+  return { analysis, asVertReq, asVertProv, asHorizReq, asHorizProv, concreteM3, steelKg, problems };
 }
 
 export function suggestWallThickness(input: WallDesignInput): number | null {
@@ -141,7 +120,7 @@ export function suggestWallThickness(input: WallDesignInput): number | null {
       const res = designWall({ ...input, thickness });
       if (res.problems.length === 0) return thickness;
     } catch {
-      // too thin to satisfy cover/geometry checks
+      // too thin
     }
   }
   return null;
