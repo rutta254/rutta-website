@@ -5,26 +5,24 @@ import BeamDesignTool from './BeamDesignTool';
 import ColumnDesignTool from './ColumnDesignTool';
 import SlabDesignTool from './SlabDesignTool';
 import FoundationDesignTool from './FoundationDesignTool';
-import WallTool from '../AnalysisSection/WallAnalysisTool';
-import TrussTool from '../AnalysisSection/TrussAnalysisTool';
-import FrameTool from '../AnalysisSection/FrameAnalysisTool';
+import WallDesignTool from './WallDesignTool';
+import TrussDesignTool from './TrussDesignTool';
+import FrameDesignTool from './FrameDesignTool';
 
-// Foundations, beams, columns and slabs have their own design tools. The rest use the analysis tools until they are built
 const ELEMENTS = [
   { id: 'foundation', label: 'Foundations', Tool: FoundationDesignTool },
   { id: 'beam', label: 'Beams', Tool: BeamDesignTool },
   { id: 'column', label: 'Columns', Tool: ColumnDesignTool },
   { id: 'slab', label: 'Slabs', Tool: SlabDesignTool },
-  { id: 'wall', label: 'Walls', Tool: WallTool },
-  { id: 'truss', label: 'Trusses', Tool: TrussTool },
-  { id: 'frame', label: 'Frames', Tool: FrameTool },
+  { id: 'wall', label: 'Walls', Tool: WallDesignTool },
+  { id: 'truss', label: 'Trusses', Tool: TrussDesignTool },
+  { id: 'frame', label: 'Frames', Tool: FrameDesignTool },
 ] as const;
 
 type ElementType = (typeof ELEMENTS)[number]['id'];
 
 export default function DesignSection() {
   const [active, setActive] = useState<ElementType>('beam');
-  // Tools stay loaded once opened, so their inputs are kept
   const [opened, setOpened] = useState<ElementType[]>(['beam']);
 
   const open = (id: ElementType) => {

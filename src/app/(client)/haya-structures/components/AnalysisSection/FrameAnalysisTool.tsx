@@ -99,7 +99,6 @@ function FrameView({ input, result, view }: { input: FrameInput; result: Result 
       mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.clone().normalize());
       scene.add(mesh);
 
-      // Bending moment drawn on the tension side
       if (view === 'moments' && f) {
         const axis = new THREE.Vector3(...f.axisY);
         const line = f.curve.map((value, n) =>
@@ -117,7 +116,7 @@ function FrameView({ input, result, view }: { input: FrameInput; result: Result 
       );
       mesh.position.copy(points[i]);
       scene.add(mesh);
-      if (model.nodes.length > 40) return; // labels would be unreadable
+      if (model.nodes.length > 40) return;
       const canvas = document.createElement('canvas');
       canvas.width = 64;
       canvas.height = 32;
@@ -167,7 +166,7 @@ function FrameView({ input, result, view }: { input: FrameInput; result: Result 
     };
   }, [geometry, result, view]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return <div ref={mountRef} id="frame-view" className="h-96 w-full overflow-hidden rounded-xl" />;
+  return <div ref={mountRef} className="frame-analysis-view h-96 w-full overflow-hidden rounded-xl" />;
 }
 
 export default function FrameAnalysisTool() {
@@ -177,13 +176,13 @@ export default function FrameAnalysisTool() {
   const [view, setView] = useState<View>('forces');
   const [point, setPoint] = useState({ node: 1, x: 0, y: -20, z: 0 });
   const [beam, setBeam] = useState({ member: 1, w: 25 });
+  const rootRef = useRef<HTMLDivElement>(null);
 
   const key = JSON.stringify(input);
   const result = solved?.key === key ? solved.data : null;
   const three = input.mode === '3D';
   const extras = Object.keys(input.nodeLoads).length + Object.keys(input.memberLoads).length;
 
-  // Changing the layout renumbers joints and members, so individual loads are cleared
   const layout = ['mode', 'stories', 'baysX', 'baysZ'];
   const set = (name: keyof FrameInput, value: unknown) =>
     setInput((old) => ({ ...old, [name]: value, ...(layout.includes(name) ? { nodeLoads: {}, memberLoads: {} } : {}) }));
@@ -215,7 +214,7 @@ export default function FrameAnalysisTool() {
     try {
       members = buildFrame(input).members;
     } catch {
-      // the message below covers this
+      // handled below
     }
     const target = members[beam.member - 1];
     if (!target || target.column) return setError('Enter a beam member number (columns take no line load).');
@@ -262,7 +261,8 @@ export default function FrameAnalysisTool() {
       body: result.reactions.map((r) => [r.node, r.x.toFixed(1), r.y.toFixed(1), r.z.toFixed(1)]),
     });
 
-    let y = (doc as any).lastAutoTable.finalY + 12;
+    const lastY = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 240;
+    let y = lastY + 12;
     if (y > 270) {
       doc.addPage();
       y = 20;
@@ -270,7 +270,7 @@ export default function FrameAnalysisTool() {
     doc.text('Checked by: ______________________', 14, y);
     doc.text('Signature and date: ______________________', 110, y);
 
-    const canvas = document.querySelector<HTMLCanvasElement>('#frame-view canvas');
+    const canvas = rootRef.current?.querySelector<HTMLCanvasElement>('.frame-analysis-view canvas');
     if (canvas) {
       doc.addPage();
       doc.addImage(canvas.toDataURL('image/png'), 'PNG', 14, 14, 182, (182 * canvas.height) / canvas.width);
@@ -279,8 +279,12 @@ export default function FrameAnalysisTool() {
   };
 
   return (
-    <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 lg:grid-cols-[360px_1fr]">
+    <div ref={rootRef} className="mx-auto grid max-w-6xl grid-cols-1 gap-6 lg:grid-cols-[360px_1fr]">
       <div className={`${CARD} space-y-4 self-start`}>
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-semibold uppercase tracking-wider text-sky-400">Analysis & Check</span>
+          <span className="text-xs text-slate-500">Manual run</span>
+        </div>
         <div className="grid grid-cols-2 gap-3">
           {select('Frame', 'mode')}
           {select('Design code', 'code')}

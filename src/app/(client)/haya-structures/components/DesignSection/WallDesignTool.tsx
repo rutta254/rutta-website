@@ -328,7 +328,7 @@ export default function WallDesignTool({ initialInput }: { initialInput?: Partia
                     <div className="font-bold text-white">{design.concreteM3.toFixed(2)} m³ · {design.steelKg.toFixed(0)} kg</div>
                   </div>
                 </div>
-                <div className="text-center pt-1">
+                <div className="pt-1 text-center">
                   <button
                     type="button"
                     onClick={downloadPdf}

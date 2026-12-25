@@ -1,6 +1,3 @@
-// Reinforced concrete wall design (shear, basement, retaining).
-// UI units: m for length/height, mm for thickness/cover/bars/spacing, kN, kNm, MPa.
-
 import { analyseWall, type WallInput as WallSectionInput } from '@/lib/structural/wallSection';
 
 export type WallCode = 'ACI318' | 'EC2' | 'BS8110';
@@ -97,13 +94,13 @@ export function designWall(i: WallDesignInput): WallDesignResult {
 
   const problems: string[] = [];
   for (const c of analysis.checks) {
-    if (!c.pass) problems.push(`\${c.name}: ${c.demand}${c.unit} vs limit ${c.limit}${c.unit}`);
+    if (!c.pass) problems.push(`${c.name}: ${c.demand} ${c.unit} vs limit ${c.limit} ${c.unit}`);
   }
   if (asVertProv < asVertReq) {
-    problems.push(`Vertical steel: needs ${asVertReq.toFixed(0)} mm²/m, provided${asVertProv.toFixed(0)} mm²/m`);
+    problems.push(`Vertical steel: needs ${asVertReq.toFixed(0)} mm²/m, provided ${asVertProv.toFixed(0)} mm²/m`);
   }
   if (asHorizProv < asHorizReq) {
-    problems.push(`Horizontal steel: needs ${asHorizReq.toFixed(0)} mm²/m, provided${asHorizProv.toFixed(0)} mm²/m`);
+    problems.push(`Horizontal steel: needs ${asHorizReq.toFixed(0)} mm²/m, provided ${asHorizProv.toFixed(0)} mm²/m`);
   }
 
   const concreteM3 = i.length * i.height * (i.thickness / 1000);
