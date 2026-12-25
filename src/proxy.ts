@@ -25,8 +25,11 @@ export default withAuth(
       );
     }
 
-    // Protect /admin routes so only ADMIN / RG000 can enter
-    if (pathname.startsWith('/admin') && !isAdmin) {
+    // Protect /admin and /haya-structures/admin so only ADMIN / RG000 can enter
+    if (
+      (pathname.startsWith('/admin') || pathname.startsWith('/haya-structures/admin')) &&
+      !isAdmin
+    ) {
       return NextResponse.redirect(new URL('/hub', req.url));
     }
 
@@ -58,11 +61,13 @@ export default withAuth(
         ];
         if (publicRoutes.includes(pathname)) return true;
 
-        // API auth routes are always public
+        // Public API routes
         if (pathname.startsWith('/api/auth')) return true;
-                if (pathname === '/api/track') return true;
+        if (pathname === '/api/track') return true;
+        if (pathname === '/api/projects' && req.method === 'GET') return true;
+        if (pathname === '/api/inquiries' && req.method === 'POST') return true;
 
-        // All other routes require login
+        // All other routes (including /admin and /haya-structures/admin) require login
         return !!token;
       },
     },

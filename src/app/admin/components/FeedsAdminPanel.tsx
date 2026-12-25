@@ -39,6 +39,8 @@ type FormState = {
   imageUrl: string;
 };
 
+type Notice = { kind: 'ok' | 'err'; text: string } | null;
+
 const STATUSES = ['PENDING', 'CONFIRMED', 'DELIVERED', 'CANCELLED'];
 const MAX_IMAGE_BYTES = 400 * 1024;
 
@@ -69,11 +71,12 @@ export default function FeedsAdminPanel() {
   const [products, setProducts] = useState<FeedProductItem[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice>(null);
 
   // 'new' = adding a product, an id = editing that product, null = closed
   const [editing, setEditing] = useState<string | 'new' | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm);
+  const [fileInputKey, setFileInputKey] = useState(0);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -90,8 +93,11 @@ export default function FeedsAdminPanel() {
         const data = await oRes.json();
         setOrders(Array.isArray(data.orders) ? data.orders : []);
       }
+      if (!pRes.ok && !oRes.ok) {
+        setNotice({ kind: 'err', text: 'Could not load feeds data. Please refresh the page.' });
+      }
     } catch {
-      setNotice('Could not load feeds data. Please refresh the page.');
+      setNotice({ kind: 'err', text: 'Could not load feeds data. Please refresh the page.' });
     } finally {
       setLoaded(true);
     }
@@ -103,6 +109,7 @@ export default function FeedsAdminPanel() {
 
   const startNew = () => {
     setForm(emptyForm);
+    setFileInputKey((k) => k + 1);
     setEditing('new');
     setNotice(null);
   };
@@ -119,6 +126,7 @@ export default function FeedsAdminPanel() {
       inStock: p.inStock,
       imageUrl: p.imageUrl ?? '',
     });
+    setFileInputKey((k) => k + 1);
     setEditing(p.id);
     setNotice(null);
   };
@@ -126,11 +134,11 @@ export default function FeedsAdminPanel() {
   const handleImage = (file: File | undefined) => {
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      setNotice('Please choose an image file.');
+      setNotice({ kind: 'err', text: 'Please choose an image file.' });
       return;
     }
     if (file.size > MAX_IMAGE_BYTES) {
-      setNotice('Image is too large. Please use one under 400 KB.');
+      setNotice({ kind: 'err', text: 'Image is too large. Please use one under 400 KB.' });
       return;
     }
     const reader = new FileReader();
@@ -147,47 +155,51 @@ export default function FeedsAdminPanel() {
     e.preventDefault();
     setNotice(null);
 
+    const pricePerBag = Number(form.pricePerBag);
+    const bagSizeKg = Number(form.bagSizeKg);
+
     if (
       !form.name.trim() ||
       !form.description.trim() ||
-      !(Number(form.pricePerBag) > 0) ||
-      !(Number(form.bagSizeKg) > 0)
+      !(pricePerBag > 0) ||
+      !(bagSizeKg > 0)
     ) {
-      setNotice('Name, description, price and bag size are required.');
+      setNotice({ kind: 'err', text: 'Name, description, price and bag size are required.' });
       return;
     }
 
     setSaving(true);
     try {
+      const isCreate = editing === 'new';
       const payload = {
-        ...(editing !== 'new' ? { id: editing } : {}),
-        name: form.name,
+        ...(isCreate ? {} : { id: editing }),
+        name: form.name.trim(),
         animalType: form.animalType,
-        description: form.description,
-        pricePerBag: Number(form.pricePerBag),
-        bagSizeKg: Number(form.bagSizeKg),
-        proteinPct: form.proteinPct,
+        description: form.description.trim(),
+        pricePerBag,
+        bagSizeKg,
+        proteinPct: form.proteinPct.trim(),
         sortOrder: Number(form.sortOrder) || 0,
         inStock: form.inStock,
         imageUrl: form.imageUrl,
       };
 
       const res = await fetch('/api/haya-feeds/products', {
-        method: editing === 'new' ? 'POST' : 'PATCH',
+        method: isCreate ? 'POST' : 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
 
       if (res.ok) {
-        setNotice(editing === 'new' ? 'Product added.' : 'Product updated.');
+        setNotice({ kind: 'ok', text: isCreate ? 'Product added.' : 'Product updated.' });
         setEditing(null);
         await load();
       } else {
-        setNotice(data.error || 'Could not save the product.');
+        setNotice({ kind: 'err', text: data.error || 'Could not save the product.' });
       }
     } catch {
-      setNotice('Something went wrong. Please try again.');
+      setNotice({ kind: 'err', text: 'Something went wrong. Please try again.' });
     } finally {
       setSaving(false);
     }
@@ -200,14 +212,14 @@ export default function FeedsAdminPanel() {
         method: 'DELETE',
       });
       if (res.ok) {
-        setNotice('Product deleted.');
+        setNotice({ kind: 'ok', text: 'Product deleted.' });
         await load();
       } else {
         const data = await res.json().catch(() => ({}));
-        setNotice(data.error || 'Could not delete the product.');
+        setNotice({ kind: 'err', text: data.error || 'Could not delete the product.' });
       }
     } catch {
-      setNotice('Something went wrong. Please try again.');
+      setNotice({ kind: 'err', text: 'Something went wrong. Please try again.' });
     }
   };
 
@@ -218,28 +230,38 @@ export default function FeedsAdminPanel() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: p.id, inStock: !p.inStock }),
       });
-      if (res.ok) await load();
+      if (res.ok) {
+        setProducts((prev) =>
+          prev.map((item) => (item.id === p.id ? { ...item, inStock: !p.inStock } : item))
+        );
+      } else {
+        setNotice({ kind: 'err', text: 'Could not update stock status.' });
+      }
     } catch {
-      setNotice('Something went wrong. Please try again.');
+      setNotice({ kind: 'err', text: 'Something went wrong. Please try again.' });
     }
   };
 
   const setStatus = async (order: Order, status: string) => {
+    const previousStatus = order.status;
+    setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, status } : o)));
     try {
       const res = await fetch('/api/haya-feeds/orders', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: order.id, status }),
       });
-      if (res.ok) {
+      if (!res.ok) {
         setOrders((prev) =>
-          prev.map((o) => (o.id === order.id ? { ...o, status } : o))
+          prev.map((o) => (o.id === order.id ? { ...o, status: previousStatus } : o))
         );
-      } else {
-        setNotice('Could not update the order status.');
+        setNotice({ kind: 'err', text: 'Could not update the order status.' });
       }
     } catch {
-      setNotice('Something went wrong. Please try again.');
+      setOrders((prev) =>
+        prev.map((o) => (o.id === order.id ? { ...o, status: previousStatus } : o))
+      );
+      setNotice({ kind: 'err', text: 'Something went wrong. Please try again.' });
     }
   };
 
@@ -276,7 +298,15 @@ export default function FeedsAdminPanel() {
             {pending > 0 ? `, ${pending} pending` : ''})
           </button>
         </div>
-        {notice && <span className="text-xs text-lime-300">{notice}</span>}
+        {notice && (
+          <span
+            role="status"
+            aria-live="polite"
+            className={`text-xs ${notice.kind === 'err' ? 'text-rose-400' : 'text-lime-300'}`}
+          >
+            {notice.text}
+          </span>
+        )}
       </div>
 
       {tab === 'products' && (
@@ -285,7 +315,7 @@ export default function FeedsAdminPanel() {
             <button
               type="button"
               onClick={startNew}
-              className="px-4 py-2 rounded-lg bg-lime-400 hover:bg-lime-300 text-slate-950 font-bold text-sm transition"
+              className="px-4 py-2 rounded-lg bg-lime-400 hover:bg-lime-300 text-slate-950 font-bold text-sm transition cursor-pointer"
             >
               + Add product
             </button>
@@ -379,6 +409,7 @@ export default function FeedsAdminPanel() {
                 <label className="text-xs text-slate-400">
                   Picture (under 400 KB){' '}
                   <input
+                    key={fileInputKey}
                     type="file"
                     accept="image/*"
                     onChange={(e) => handleImage(e.target.files?.[0])}
@@ -396,7 +427,10 @@ export default function FeedsAdminPanel() {
                     />
                     <button
                       type="button"
-                      onClick={() => setForm({ ...form, imageUrl: '' })}
+                      onClick={() => {
+                        setForm({ ...form, imageUrl: '' });
+                        setFileInputKey((k) => k + 1);
+                      }}
                       className="text-xs text-rose-400 hover:underline"
                     >
                       Remove picture
