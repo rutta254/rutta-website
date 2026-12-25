@@ -10,48 +10,99 @@ interface ChatMessage {
   time: string;
 }
 
-const CHANNELS = [
+interface ActionLink {
+  label: string;
+  href: string;
+  copyValue: string;
+  external?: boolean;
+}
+
+interface ContactToggle {
+  id: 'email' | 'phone' | 'whatsapp' | 'linkedin' | 'tiktok';
+  label: string;
+  summary: string;
+  actions: ActionLink[];
+}
+
+const CONTACTS: ContactToggle[] = [
   {
+    id: 'email',
     label: 'Email',
-    value: 'advisory@hayastructures.com',
-    href: 'mailto:advisory@hayastructures.com?subject=Haya%20Structures%20Consultancy%20Inquiry',
-    hint: 'Formal briefs, drawings & BOQs',
+    summary: 'advisory@hayastructures.com',
+    actions: [
+      {
+        label: 'Open Mail App',
+        href: 'mailto:advisory@hayastructures.com?subject=Haya%20Structures%20Consultancy%20Inquiry',
+        copyValue: 'advisory@hayastructures.com',
+      },
+    ],
   },
   {
-    label: 'Phone / WhatsApp',
-    value: '+254 700 000 000',
-    href: 'tel:+254700000000',
-    hint: 'Site coordination & urgent calls',
+    id: 'phone',
+    label: 'Phone',
+    summary: '+254743987087 / +254735547721',
+    actions: [
+      { label: 'Call +254743987087', href: 'tel:+254743987087', copyValue: '+254743987087' },
+      { label: 'Call +254735547721', href: 'tel:+254735547721', copyValue: '+254735547721' },
+    ],
   },
   {
+    id: 'whatsapp',
+    label: 'WhatsApp',
+    summary: 'Let’s chat on WhatsApp',
+    actions: [
+      { label: 'Chat · r.u.t.t.a', href: 'https://wa.me/r.u.t.t.a', copyValue: 'https://wa.me/r.u.t.t.a', external: true },
+      {
+        label: 'Chat · haya.structures',
+        href: 'https://wa.me/haya.structures?s=t',
+        copyValue: 'https://wa.me/haya.structures?s=t',
+        external: true,
+      },
+    ],
+  },
+  {
+    id: 'linkedin',
     label: 'LinkedIn',
-    value: 'linkedin.com/in/haya-structures',
-    href: 'https://www.linkedin.com',
-    hint: 'Professional profile & direct DM',
+    summary: 'Haya Structures LLC',
+    actions: [
+      {
+        label: 'Open LinkedIn',
+        href: 'https://www.linkedin.com/company/haya-structures-llc/',
+        copyValue: 'https://www.linkedin.com/company/haya-structures-llc/',
+        external: true,
+      },
+    ],
   },
   {
+    id: 'tiktok',
     label: 'TikTok',
-    value: '@hayastructures',
-    href: 'https://www.tiktok.com',
-    hint: 'Field notes, detailing clips & DMs',
+    summary: '@haya.structures',
+    actions: [
+      {
+        label: 'Open TikTok',
+        href: 'https://www.tiktok.com/@haya.structures',
+        copyValue: 'https://www.tiktok.com/@haya.structures',
+        external: true,
+      },
+    ],
   },
-] as const;
+];
 
 const SERVICES = [
   {
     title: 'Direct Engineering Review',
-    code: 'Category 3 / Peer Check',
-    detail: 'Independent verification of calculations, load paths, stability, and code compliance (ACI 318, Eurocode 2/3, BS 8110/5950, AISC 360).',
+    code: 'Peer & Category 3 Check',
+    detail: 'Independent verification of calculations, load paths, stability, and ACI 318, Eurocode 2/3, BS 8110/5950, and AISC 360 compliance.',
   },
   {
     title: 'Site Inspection & Condition Audits',
     code: 'Field Advisory',
-    detail: 'Setting-out checks, rebar/cover verification, crack mapping, formwork readiness, and remedial recommendations.',
+    detail: 'Setting-out checks, cover and bar-spacing verification, crack mapping, formwork readiness, and remedial guidance.',
   },
   {
     title: 'Structural Calculations & Analysis',
     code: 'Verification',
-    detail: 'Linear elastic frame and truss checks, retaining/basement wall envelopes, foundation bearing, and serviceability audits.',
+    detail: 'Frame and truss checks, retaining/basement wall envelopes, foundation bearing, and serviceability audits.',
   },
   {
     title: 'Design & Detailing Schedules',
@@ -61,12 +112,12 @@ const SERVICES = [
   {
     title: 'Value Engineering & Redesign',
     code: 'Cost & Carbon',
-    detail: 'Optimizing slab depths, grid spans, concrete grades, and steel tonnage without compromising safety factors.',
+    detail: 'Optimizing slab depths, grid spans, concrete grades, and steel tonnage without sacrificing safety margins.',
   },
   {
     title: 'Authority & Client Briefings',
     code: 'Submissions',
-    detail: 'Technical memos, responses to reviewer comments, temporary works notes, and contractor method-statement reviews.',
+    detail: 'Technical memos, responses to reviewer comments, temporary works notes, and method-statement reviews.',
   },
 ] as const;
 
@@ -81,9 +132,10 @@ function nowLabel() {
 }
 
 export default function ConsultancySection1() {
+  const [openChannel, setOpenChannel] = useState<ContactToggle['id'] | null>('email');
   const [copied, setCopied] = useState<string | null>(null);
 
-  // Client-to-engineer chat state
+  // Section 3: Client Chat & Brief Desk
   const [clientName, setClientName] = useState('');
   const [clientContact, setClientContact] = useState('');
   const [projectScope, setProjectScope] = useState('Direct Engineering Review');
@@ -99,7 +151,7 @@ export default function ConsultancySection1() {
     },
   ]);
 
-  // Haya Structures AI assistant state
+  // Section 4: Haya AI Structural Assistant
   const [aiDraft, setAiDraft] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState('');
@@ -108,16 +160,18 @@ export default function ConsultancySection1() {
       id: 'welcome-ai',
       sender: 'ai',
       author: 'Haya AI Assistant',
-      text: 'Ask for preliminary sizing rules, code clauses, load-path sanity checks, or how to set up a tool in the Analysis/Design tabs. Always verify final designs under a licensed engineer.',
+      text: 'Ask for preliminary sizing rules, code clauses, load-path sanity checks, or tool setup help. Final designs always require verification by a licensed structural engineer.',
       time: 'Ready',
     },
   ]);
 
-  const copyValue = async (label: string, value: string) => {
+  const activeContact = CONTACTS.find((c) => c.id === openChannel) ?? null;
+
+  const copyValue = async (value: string) => {
     try {
       await navigator.clipboard.writeText(value);
-      setCopied(label);
-      setTimeout(() => setCopied((prev) => (prev === label ? null : prev)), 1800);
+      setCopied(value);
+      setTimeout(() => setCopied((prev) => (prev === value ? null : prev)), 1800);
     } catch {
       setCopied(null);
     }
@@ -153,7 +207,7 @@ export default function ConsultancySection1() {
       if (!res.ok) throw new Error('Route not configured');
       setClientStatus('Logged with Haya Structures advisory desk.');
     } catch {
-      setClientStatus('Saved in this session. Connect /api/consultancy (email/DB) for persistent delivery.');
+      setClientStatus('Saved in this session. Connect /api/consultancy for persistent delivery.');
     }
   };
 
@@ -207,237 +261,230 @@ export default function ConsultancySection1() {
   };
 
   return (
-    <section className="mx-auto max-w-6xl space-y-8">
-      {/* Advisory Desk Header */}
-      <div className="rounded-3xl border border-slate-800 bg-slate-900/70 p-6 sm:p-8">
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div className="space-y-2">
-            <span className="inline-flex rounded-full border border-sky-500/40 bg-sky-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-sky-400">
-              Engineering Consultancy Advisory Desk
-            </span>
-            <h2 className="text-2xl font-black tracking-tight text-white sm:text-3xl">
-              Haya Structures Advisory &amp; Review
-            </h2>
-            <p className="max-w-2xl text-sm leading-relaxed text-slate-400">
-              Direct civil and structural engineering consultancy—independent design reviews, site inspections,
-              structural calculations, detailing schedules, and client-ready technical guidance.
-            </p>
-          </div>
-          <a
-            href="#consultancy-chat"
-            className="inline-flex items-center justify-center rounded-full bg-sky-500 px-5 py-2.5 text-sm font-bold text-slate-950 transition-colors hover:bg-sky-400"
-          >
-            Start Client Chat
-          </a>
+    <div className="mx-auto flex w-full max-w-4xl flex-col items-center space-y-10">
+      {/* 1. Advisory Desk & Slim Live Contact Toggles */}
+      <section className="w-full rounded-3xl border border-slate-800 bg-slate-900/70 px-6 py-8 text-center">
+        <span className="inline-flex rounded-full border border-sky-500/40 bg-sky-500/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-sky-400">
+          Engineering Consultancy Advisory Desk
+        </span>
+        <h2 className="mt-3 text-2xl font-black tracking-tight text-white sm:text-3xl">
+          Haya Structures Advisory &amp; Review
+        </h2>
+        <p className="mx-auto mt-2 max-w-2xl text-sm leading-relaxed text-slate-400">
+          Toggle any channel below to launch the responsible app or copy the contact details.
+        </p>
+
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+          {CONTACTS.map((ch) => {
+            const isOpen = openChannel === ch.id;
+            return (
+              <button
+                key={ch.id}
+                type="button"
+                aria-expanded={isOpen}
+                onClick={() => setOpenChannel((prev) => (prev === ch.id ? null : ch.id))}
+                className={`rounded-full border px-4 py-1.5 text-xs font-semibold transition-all duration-200 ${
+                  isOpen
+                    ? 'border-sky-500 bg-sky-500 text-slate-950 shadow-lg shadow-sky-500/25'
+                    : 'border-slate-800 bg-slate-950 text-slate-300 hover:border-sky-400 hover:text-white'
+                }`}
+              >
+                {ch.label}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Contact & Social Channels */}
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {CHANNELS.map((ch) => (
-            <div
-              key={ch.label}
-              className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-950/90 p-4"
+        {activeContact && (
+          <div className="mx-auto mt-4 flex max-w-2xl flex-wrap items-center justify-center gap-2.5 rounded-2xl border border-slate-800 bg-slate-950/90 px-4 py-3 text-xs">
+            <span className="font-semibold text-sky-400">{activeContact.label}:</span>
+            <span className="text-slate-200">{activeContact.summary}</span>
+            {activeContact.actions.map((act) => (
+              <a
+                key={act.href}
+                href={act.href}
+                target={act.external ? '_blank' : undefined}
+                rel={act.external ? 'noreferrer' : undefined}
+                className="rounded-full bg-sky-500 px-3.5 py-1 font-bold text-slate-950 transition-colors hover:bg-sky-400"
+              >
+                {act.label}
+              </a>
+            ))}
+            <button
+              type="button"
+              onClick={() => copyValue(activeContact.actions[0].copyValue)}
+              className="rounded-full border border-slate-700 px-3 py-1 font-semibold text-slate-300 hover:border-sky-400 hover:text-white"
             >
-              <div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-sky-400">{ch.label}</div>
-                <a
-                  href={ch.href}
-                  target={ch.href.startsWith('http') ? '_blank' : undefined}
-                  rel={ch.href.startsWith('http') ? 'noreferrer' : undefined}
-                  className="mt-1.5 block break-all text-sm font-bold text-white hover:text-sky-300"
-                >
-                  {ch.value}
-                </a>
-                <p className="mt-1 text-xs text-slate-500">{ch.hint}</p>
-              </div>
-              <div className="mt-4 flex items-center gap-2">
-                <a
-                  href={ch.href}
-                  target={ch.href.startsWith('http') ? '_blank' : undefined}
-                  rel={ch.href.startsWith('http') ? 'noreferrer' : undefined}
-                  className="rounded-full border border-slate-700 px-3 py-1 text-xs font-semibold text-slate-200 hover:border-sky-400 hover:text-sky-300"
-                >
-                  Open
-                </a>
-                <button
-                  type="button"
-                  onClick={() => copyValue(ch.label, ch.value)}
-                  className="rounded-full px-3 py-1 text-xs text-slate-400 hover:bg-slate-800 hover:text-white"
-                >
-                  {copied === ch.label ? 'Copied' : 'Copy'}
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+              {copied === activeContact.actions[0].copyValue ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+        )}
+      </section>
 
-      {/* Services Offered */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-extrabold text-white">Services Offered Under Haya Structures</h3>
-          <span className="text-xs text-slate-400">Civil &amp; Structural Scope</span>
+      {/* 2. Services Offered Under Haya Structures */}
+      <section className="w-full space-y-5 text-center">
+        <div className="space-y-1">
+          <h3 className="text-xl font-extrabold text-white">Services Offered Under Haya Structures</h3>
+          <p className="text-xs text-slate-400">Civil &amp; structural engineering scope</p>
         </div>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 text-left sm:grid-cols-2 lg:grid-cols-3">
           {SERVICES.map((svc) => (
-            <div key={svc.title} className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-              <div className="text-xs font-semibold text-emerald-400">{svc.code}</div>
+            <div
+              key={svc.title}
+              className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 transition-colors hover:border-sky-500/40"
+            >
+              <div className="text-xs font-semibold text-sky-400">{svc.code}</div>
               <h4 className="mt-1 text-base font-bold text-white">{svc.title}</h4>
               <p className="mt-2 text-sm leading-relaxed text-slate-400">{svc.detail}</p>
             </div>
           ))}
         </div>
-      </div>
+      </section>
 
-      {/* Client Chat + Haya Structures AI Assistant */}
-      <div id="consultancy-chat" className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Direct Client Chat / Inquiry Desk */}
-        <div className="flex flex-col rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-          <div className="border-b border-slate-800 pb-3">
-            <h3 className="text-base font-extrabold text-white">Client Chat &amp; Brief Desk</h3>
-            <p className="text-xs text-slate-400">
-              Send a message directly to the advisory desk, or jump to LinkedIn / TikTok for quick DMs.
-            </p>
-          </div>
-
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <input
-              type="text"
-              placeholder="Your name"
-              value={clientName}
-              onChange={(e) => setClientName(e.target.value)}
-              className="rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-sky-400 focus:outline-none"
-            />
-            <input
-              type="text"
-              placeholder="Email or phone"
-              value={clientContact}
-              onChange={(e) => setClientContact(e.target.value)}
-              className="rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-sky-400 focus:outline-none"
-            />
-            <select
-              value={projectScope}
-              onChange={(e) => setProjectScope(e.target.value)}
-              className="rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-sky-400 focus:outline-none"
-            >
-              <option>Direct Engineering Review</option>
-              <option>Site Inspection</option>
-              <option>Structural Calculation</option>
-              <option>Design &amp; Detailing</option>
-            </select>
-          </div>
-
-          <div className="mt-4 flex-1 space-y-2.5 overflow-y-auto rounded-xl border border-slate-800/80 bg-slate-950 p-3 max-h-72">
-            {clientThread.map((m) => (
-              <div
-                key={m.id}
-                className={`rounded-xl px-3.5 py-2.5 text-sm ${
-                  m.sender === 'client'
-                    ? 'ml-8 bg-sky-500/15 text-sky-100 border border-sky-500/30'
-                    : 'mr-8 bg-slate-900 text-slate-200 border border-slate-800'
-                }`}
-              >
-                <div className="flex items-center justify-between text-[11px] text-slate-400">
-                  <span className="font-semibold">{m.author}</span>
-                  <span>{m.time}</span>
-                </div>
-                <p className="mt-1 whitespace-pre-wrap">{m.text}</p>
-              </div>
-            ))}
-          </div>
-
-          <form onSubmit={sendClientMessage} className="mt-3 flex gap-2">
-            <input
-              type="text"
-              placeholder="Describe span, loads, site issue, or review request..."
-              value={clientDraft}
-              onChange={(e) => setClientDraft(e.target.value)}
-              className="flex-1 rounded-full border border-slate-800 bg-slate-950 px-4 py-2.5 text-sm text-slate-100 focus:border-sky-400 focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="rounded-full bg-sky-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-sky-400"
-            >
-              Send
-            </button>
-          </form>
-          {clientStatus && <p className="mt-2 text-xs text-slate-400">{clientStatus}</p>}
+      {/* 3. Client Chat & Brief Desk */}
+      <section className="w-full rounded-3xl border border-slate-800 bg-slate-900/70 p-6 sm:p-7">
+        <div className="text-center">
+          <h3 className="text-lg font-extrabold text-white">Client Chat &amp; Brief Desk</h3>
+          <p className="mt-1 text-xs text-slate-400">
+            Send a project brief directly to the advisory desk.
+          </p>
         </div>
 
-        {/* Haya Structures AI Assistant */}
-        <div className="flex flex-col rounded-2xl border border-amber-900/40 bg-slate-900/80 p-5">
-          <div className="border-b border-slate-800 pb-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-white">Haya AI Structural Assistant</h3>
-              <span className="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
-                Design &amp; Analysis Copilot
-              </span>
+        <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          <input
+            type="text"
+            placeholder="Your name"
+            value={clientName}
+            onChange={(e) => setClientName(e.target.value)}
+            className="rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2 text-xs text-slate-100 focus:border-sky-400 focus:outline-none"
+          />
+          <input
+            type="text"
+            placeholder="Email or phone"
+            value={clientContact}
+            onChange={(e) => setClientContact(e.target.value)}
+            className="rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2 text-xs text-slate-100 focus:border-sky-400 focus:outline-none"
+          />
+          <select
+            value={projectScope}
+            onChange={(e) => setProjectScope(e.target.value)}
+            className="rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2 text-xs text-slate-100 focus:border-sky-400 focus:outline-none"
+          >
+            <option>Direct Engineering Review</option>
+            <option>Site Inspection</option>
+            <option>Structural Calculation</option>
+            <option>Design &amp; Detailing</option>
+          </select>
+        </div>
+
+        <div className="mt-4 max-h-72 space-y-2.5 overflow-y-auto rounded-2xl border border-slate-800 bg-slate-950 p-4">
+          {clientThread.map((m) => (
+            <div
+              key={m.id}
+              className={`rounded-xl px-3.5 py-2.5 text-sm ${
+                m.sender === 'client'
+                  ? 'ml-auto max-w-[85%] border border-sky-500/30 bg-sky-500/15 text-sky-100'
+                  : 'mr-auto max-w-[85%] border border-slate-800 bg-slate-900 text-slate-200'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-4 text-[11px] text-slate-400">
+                <span className="font-semibold">{m.author}</span>
+                <span>{m.time}</span>
+              </div>
+              <p className="mt-1 whitespace-pre-wrap">{m.text}</p>
             </div>
-            <p className="text-xs text-slate-400">
-              Hooked to <code className="text-slate-300">/api/structural-assistant</code>. Preliminary guidance only.
-            </p>
-          </div>
-
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {STARTER_PROMPTS.map((prompt) => (
-              <button
-                key={prompt}
-                type="button"
-                onClick={() => askAi(prompt)}
-                disabled={aiLoading}
-                className="rounded-full border border-slate-800 bg-slate-950 px-3 py-1 text-[11px] text-slate-300 hover:border-amber-400 hover:text-amber-200 disabled:opacity-40"
-              >
-                {prompt}
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-3 flex-1 space-y-2.5 overflow-y-auto rounded-xl border border-slate-800/80 bg-slate-950 p-3 max-h-72">
-            {aiThread.map((m) => (
-              <div
-                key={m.id}
-                className={`rounded-xl px-3.5 py-2.5 text-sm ${
-                  m.sender === 'client'
-                    ? 'ml-8 bg-amber-400/15 text-amber-100 border border-amber-400/30'
-                    : 'mr-8 bg-slate-900 text-slate-200 border border-slate-800'
-                }`}
-              >
-                <div className="flex items-center justify-between text-[11px] text-slate-400">
-                  <span className="font-semibold">{m.author}</span>
-                  <span>{m.time}</span>
-                </div>
-                <p className="mt-1 whitespace-pre-wrap">{m.text}</p>
-              </div>
-            ))}
-            {aiLoading && <p className="text-xs text-amber-300">Reviewing structural query...</p>}
-            {aiError && <p role="alert" className="text-xs text-red-400">{aiError}</p>}
-          </div>
-
-          <div className="mt-3 flex gap-2">
-            <input
-              type="text"
-              placeholder="Ask about codes, slenderness, cover, load paths..."
-              value={aiDraft}
-              onChange={(e) => setAiDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  askAi();
-                }
-              }}
-              className="flex-1 rounded-full border border-slate-800 bg-slate-950 px-4 py-2.5 text-sm text-slate-100 focus:border-amber-400 focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={() => askAi()}
-              disabled={aiLoading}
-              className="rounded-full bg-amber-400 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-300 disabled:opacity-50"
-            >
-              Ask
-            </button>
-          </div>
+          ))}
         </div>
-      </div>
-    </section>
+
+        <form onSubmit={sendClientMessage} className="mt-4 flex gap-2">
+          <input
+            type="text"
+            placeholder="Describe span, loads, site issue, or review request..."
+            value={clientDraft}
+            onChange={(e) => setClientDraft(e.target.value)}
+            className="flex-1 rounded-full border border-slate-800 bg-slate-950 px-4 py-2.5 text-sm text-slate-100 focus:border-sky-400 focus:outline-none"
+          />
+          <button
+            type="submit"
+            className="rounded-full bg-sky-500 px-6 py-2.5 text-sm font-bold text-slate-950 transition-colors hover:bg-sky-400"
+          >
+            Send
+          </button>
+        </form>
+        {clientStatus && <p className="mt-2 text-center text-xs text-slate-400">{clientStatus}</p>}
+      </section>
+
+      {/* 4. Haya AI Structural Assistant */}
+      <section className="w-full rounded-3xl border border-slate-800 bg-slate-900/70 p-6 sm:p-7">
+        <div className="text-center">
+          <span className="inline-flex rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-0.5 text-[11px] font-semibold text-sky-300">
+            Design &amp; Analysis Copilot
+          </span>
+          <h3 className="mt-2 text-lg font-extrabold text-white">Haya AI Structural Assistant</h3>
+          <p className="mt-1 text-xs text-slate-400">
+            Connected to <code className="text-slate-300">/api/structural-assistant</code>. Preliminary guidance only.
+          </p>
+        </div>
+
+        <div className="mt-4 flex flex-wrap justify-center gap-1.5">
+          {STARTER_PROMPTS.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              onClick={() => askAi(prompt)}
+              disabled={aiLoading}
+              className="rounded-full border border-slate-800 bg-slate-950 px-3.5 py-1 text-xs text-slate-300 hover:border-sky-400 hover:text-white disabled:opacity-40"
+            >
+              {prompt}
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-4 max-h-72 space-y-2.5 overflow-y-auto rounded-2xl border border-slate-800 bg-slate-950 p-4">
+          {aiThread.map((m) => (
+            <div
+              key={m.id}
+              className={`rounded-xl px-3.5 py-2.5 text-sm ${
+                m.sender === 'client'
+                  ? 'ml-auto max-w-[85%] border border-sky-500/30 bg-sky-500/15 text-sky-100'
+                  : 'mr-auto max-w-[85%] border border-slate-800 bg-slate-900 text-slate-200'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-4 text-[11px] text-slate-400">
+                <span className="font-semibold">{m.author}</span>
+                <span>{m.time}</span>
+              </div>
+              <p className="mt-1 whitespace-pre-wrap">{m.text}</p>
+            </div>
+          ))}
+          {aiLoading && <p className="text-center text-xs text-sky-300">Reviewing structural query...</p>}
+          {aiError && <p role="alert" className="text-center text-xs text-red-400">{aiError}</p>}
+        </div>
+
+        <div className="mt-4 flex gap-2">
+          <input
+            type="text"
+            placeholder="Ask about codes, slenderness, cover, load paths..."
+            value={aiDraft}
+            onChange={(e) => setAiDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                askAi();
+              }
+            }}
+            className="flex-1 rounded-full border border-slate-800 bg-slate-950 px-4 py-2.5 text-sm text-slate-100 focus:border-sky-400 focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => askAi()}
+            disabled={aiLoading}
+            className="rounded-full bg-sky-500 px-6 py-2.5 text-sm font-bold text-slate-950 transition-colors hover:bg-sky-400 disabled:opacity-50"
+          >
+            Ask
+          </button>
+        </div>
+      </section>
+    </div>
   );
 }
