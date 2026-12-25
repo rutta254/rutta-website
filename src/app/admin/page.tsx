@@ -13,6 +13,7 @@ import AdminFooterBar from './components/AdminFooterBar';
 import MonitoringPanel from './components/MonitoringPanel';
 import MembersPanel from './components/MembersPanel';
 import ArtForYouAdminManager from '@/components/admin/ArtForYouAdminManager';
+import HayaAdminPage from '@/app/haya-structures/admin/page';
 
 type SessionToggleMode = 'admin' | 'client' | 'monitoring' | 'members';
 
@@ -35,6 +36,7 @@ export default function AdminLandingPage() {
   const [sessionMode, setSessionMode] = useState<SessionToggleMode>('admin');
   const [selectedSection, setSelectedSection] = useState<AdminSectionId | null>(null);
   const [showInlineArtManager, setShowInlineArtManager] = useState(false);
+  const [showInlineHayaAdmin, setShowInlineHayaAdmin] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   useEffect(() => {
@@ -90,6 +92,10 @@ export default function AdminLandingPage() {
   const isArt4USelected =
     selectedSection === ('art4u' as AdminSectionId) ||
     selectedSection === ('art-for-you' as AdminSectionId);
+
+  const isHayaSelected =
+    selectedSection === ('haya-structures' as AdminSectionId) ||
+    selectedSection === ('haya' as AdminSectionId);
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-between px-4 py-4 sm:px-8 sm:py-5">
@@ -175,6 +181,7 @@ export default function AdminLandingPage() {
                 onSelectSection={(sec) => {
                   setSelectedSection((prev) => (prev === sec ? null : sec));
                   setShowInlineArtManager(false);
+                  setShowInlineHayaAdmin(false);
                 }}
               />
 
@@ -267,6 +274,48 @@ export default function AdminLandingPage() {
                   </div>
 
                   {showInlineArtManager && <ArtForYouAdminManager />}
+                </div>
+              )}
+
+              {isHayaSelected && (
+                <div className="rounded-2xl bg-slate-950 border border-sky-500/30 p-5 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-sky-400">
+                        Haya Structures
+                      </span>
+                      <h2 className="text-lg font-black text-white">
+                        Client Brief Replies &amp; Multi-Image Project Gallery
+                      </h2>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setShowInlineHayaAdmin((prev) => !prev)}
+                        className="px-4 py-2.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 text-xs font-extrabold transition cursor-pointer"
+                      >
+                        {showInlineHayaAdmin ? 'Hide Desk' : 'Open Desk Inline'}
+                      </button>
+                      <Link
+                        href="/haya-structures/admin"
+                        className="px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-sky-400 text-sky-300 text-xs font-bold transition"
+                      >
+                        Dedicated Admin &rarr;
+                      </Link>
+                      <Link
+                        href="/haya-structures"
+                        className="px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-amber-400 text-amber-300 text-xs font-bold transition"
+                      >
+                        Client View
+                      </Link>
+                    </div>
+                  </div>
+
+                  {showInlineHayaAdmin && (
+                    <div className="rounded-2xl border border-slate-800 overflow-hidden">
+                      <HayaAdminPage />
+                    </div>
+                  )}
                 </div>
               )}
             </div>
