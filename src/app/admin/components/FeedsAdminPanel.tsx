@@ -41,7 +41,7 @@ type FormState = {
 
 type Notice = { kind: 'ok' | 'err'; text: string } | null;
 
-const STATUSES = ['PENDING', 'CONFIRMED', 'DELIVERED', 'CANCELLED'];
+const STATUSES = ['PENDING', 'CONFIRMED', 'PAID', 'DELIVERED', 'CANCELLED'];
 const MAX_IMAGE_BYTES = 400 * 1024;
 
 const emptyForm: FormState = {

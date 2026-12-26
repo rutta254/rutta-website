@@ -7,6 +7,7 @@ import {
 } from 'react-icons/fa6';
 import { Slide, SlideHeading, card } from '@/components/Slide';
 import { HAYA_FEEDS_CONTENT } from './hayaFeedsData';
+import PartnerDesk from './PartnerDesk';
 
 // Keeps `import { Slide } from './HayaFeedsSections'` in page.tsx working.
 export { Slide };
@@ -31,7 +32,7 @@ export const SLIDE_COLORS = [
 
 export function AboutSection() {
   return (
-    <Slide id="about" from={SLIDE_COLORS[1]} to={SLIDE_COLORS[2]}>
+    <Slide compact id="about" from={SLIDE_COLORS[1]} to={SLIDE_COLORS[2]}>
       <SlideHeading
         icon={<FaSeedling />}
         label="About us"
@@ -51,7 +52,7 @@ export function AboutSection() {
 
 export function WhatWeDoSection() {
   return (
-    <Slide id="what-we-do" from={SLIDE_COLORS[2]} to={SLIDE_COLORS[3]}>
+    <Slide compact id="what-we-do" from={SLIDE_COLORS[2]} to={SLIDE_COLORS[3]}>
       <SlideHeading
         icon={<FaSeedling />}
         label="What we do"
@@ -72,7 +73,7 @@ export function WhatWeDoSection() {
 
 export function ProductionSection() {
   return (
-    <Slide id="production" from={SLIDE_COLORS[3]} to={SLIDE_COLORS[4]}>
+    <Slide compact id="production" from={SLIDE_COLORS[3]} to={SLIDE_COLORS[4]}>
       <SlideHeading
         icon={<FaIndustry />}
         label="Production"
@@ -104,7 +105,7 @@ export function ProductionSection() {
 
 export function SdgSection() {
   return (
-    <Slide id="sdg" from={SLIDE_COLORS[4]} to={SLIDE_COLORS[5]}>
+    <Slide compact id="sdg" from={SLIDE_COLORS[4]} to={SLIDE_COLORS[5]}>
       <SlideHeading
         icon={<FaGlobe />}
         label="Sustainability"
@@ -136,7 +137,7 @@ export function InvestmentSection() {
   const stats = investment.stats.filter((s) => s.value);
 
   return (
-    <Slide id="invest" from={SLIDE_COLORS[5]} to={SLIDE_COLORS[6]}>
+    <Slide compact id="invest" from={SLIDE_COLORS[5]} to={SLIDE_COLORS[6]}>
       <SlideHeading
         icon={<FaChartLine />}
         label="Investment"
@@ -189,24 +190,7 @@ export function InvestmentSection() {
         </div>
       </div>
 
-      <div className="mt-8 max-w-4xl mx-auto rounded-2xl bg-black/25 border border-amber-300/30 p-6 text-center space-y-3">
-        <div className="flex items-center justify-center gap-2 text-base text-white">
-          <FaHandshake className="text-amber-300" />
-          Interested in partnering with Haya Feeds?
-        </div>
-        {investment.contactEmail ? (
-          <a
-            href={`mailto:${investment.contactEmail}?subject=Haya%20Feeds%20investment%20enquiry`}
-            className="inline-block px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-sm font-extrabold transition"
-          >
-            Contact us about investing
-          </a>
-        ) : (
-          <p className="text-xs text-white/60">
-            Investor contact details will be shared here soon.
-          </p>
-        )}
-      </div>
+      <PartnerDesk />
     </Slide>
   );
 }

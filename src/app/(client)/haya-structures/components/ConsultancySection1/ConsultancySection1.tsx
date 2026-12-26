@@ -12,7 +12,7 @@ type Msg = { id: string; sender: string; author: string; text: string; time: str
 type AiMsg = { role: 'user' | 'assistant'; content: string };
 
 const CONTACTS = [
-  { label: 'Email', links: [['advisory@hayastructures.com', 'mailto:advisory@hayastructures.com']] },
+  { label: 'Email', links: [['hayastructures@gmail.com', 'mailto:hayastructures@gmail.com']] },
   { label: 'Phone', links: [['+254 743 987 087', 'tel:+254743987087'], ['+254 735 547 721', 'tel:+254735547721']] },
   { label: 'WhatsApp', links: [['r.u.t.t.a', 'https://wa.me/r.u.t.t.a'], ['haya.structures', 'https://wa.me/haya.structures']] },
   { label: 'LinkedIn', links: [['Haya Structures LLC', 'https://www.linkedin.com/company/haya-structures-llc/']] },

@@ -346,3 +346,15 @@ model AiChat {
 
   @@index([userId, updatedAt])
 }
+
+model FeedMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  email     String
+  sender    String
+  text      String   @db.Text
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}

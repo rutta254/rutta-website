@@ -8,7 +8,7 @@ import { notifyFeedOrder } from '@/lib/notify-feed';
 
 export const dynamic = 'force-dynamic';
 
-const STATUSES = ['PENDING', 'CONFIRMED', 'DELIVERED', 'CANCELLED'];
+const STATUSES = ['PENDING', 'CONFIRMED', 'PAID', 'DELIVERED', 'CANCELLED'];
 
 function clean(value: unknown, max: number): string | null {
   if (typeof value !== 'string') return null;

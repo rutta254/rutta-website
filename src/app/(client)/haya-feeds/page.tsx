@@ -20,7 +20,7 @@ export default async function HayaFeedsPage() {
 
   return (
     <div
-      className="min-h-screen text-slate-50 overflow-x-hidden"
+      className="min-h-screen text-slate-50 overflow-x-clip"
       style={{ backgroundColor: SLIDE_COLORS[0] }}
     >
       <HayaFeedsHeader />
@@ -29,7 +29,7 @@ export default async function HayaFeedsPage() {
 
       <main>
         {/* Slide 1: welcome */}
-        <Slide from={SLIDE_COLORS[0]} to={SLIDE_COLORS[1]}>
+        <Slide compact from={SLIDE_COLORS[0]} to={SLIDE_COLORS[1]}>
           <div className="text-center space-y-6 max-w-3xl mx-auto">
             <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-white leading-[1.08]">
               Quality{' '}
@@ -65,7 +65,7 @@ export default async function HayaFeedsPage() {
         <InvestmentSection />
 
         {/* Last slide: the shop, ending in amber */}
-        <Slide from={SLIDE_COLORS[6]} to={SLIDE_COLORS[7]}>
+        <Slide compact from={SLIDE_COLORS[6]} to={SLIDE_COLORS[7]}>
           <HayaFeedsStore />
         </Slide>
       </main>

@@ -96,7 +96,7 @@ export async function POST(req: Request) {
   });
 
   await sendHayaEmail(
-    process.env.ADMIN_NOTIFY_EMAIL || 'the_subsaharan@proton.me',
+    'hayastructures@gmail.com',
     `Haya Structures consultancy chat: ${name}`,
     `From: ${name} (${email})\nTopic: ${scope}\n\n${text}\n\nReply: ${site()}/haya-structures/admin`
   );
