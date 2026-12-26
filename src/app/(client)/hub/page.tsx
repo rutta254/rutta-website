@@ -1,6 +1,8 @@
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { allowedFor } from '@/lib/requireSection';
+import { SITE_SECTIONS } from '@/lib/sections';
 import HubClient from './HubClient';
 
 export const dynamic = 'force-dynamic';
@@ -12,8 +14,8 @@ export default async function HubPage() {
     ? await prisma.user.findUnique({
         where: { id: session.user.id },
         select: {
-          id: true, name: true, username: true, image: true, role: true,
-          clientNumber: true, profileComplete: true, accessStatus: true,
+          id: true, name: true, username: true, image: true, role: true, clientNumber: true,
+          profileComplete: true, accessStatus: true, allowedSections: true,
         },
       })
     : null;
@@ -40,5 +42,15 @@ export default async function HubPage() {
     );
   }
 
-  return <HubClient userProfile={user} />;
+  const allowed = user ? allowedFor(user) : null;
+  const hidden = allowed
+    ? SITE_SECTIONS.filter((s) => !allowed.includes(s.key)).map((s) => `main a[href="${s.href}"]`)
+    : [];
+
+  return (
+    <>
+      {hidden.length > 0 && <style>{`${hidden.join(',')}{display:none}`}</style>}
+      <HubClient userProfile={user} />
+    </>
+  );
 }

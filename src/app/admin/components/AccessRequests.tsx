@@ -24,8 +24,12 @@ export default function AccessRequests() {
     members.sort((a, b) => Number(b.accessStatus === 'PENDING') - Number(a.accessStatus === 'PENDING'));
     setRows(members);
     setPicked(Object.fromEntries(members.map((m) => [
-      m.id, m.accessStatus === 'PENDING' ? m.requestedSections : m.allowedSections,
-    ])));
+      m.id,
+      m.accessStatus === 'PENDING'
+        ? m.requestedSections
+        : m.accessStatus === null && m.allowedSections.length === 0
+          ? SITE_SECTIONS.map((s) => s.key as string)
+          : m.allowedSections,    ])));
   };
 
   useEffect(() => {
@@ -61,6 +65,9 @@ export default function AccessRequests() {
               {r.email} <span className="text-xs text-slate-500">{r.accessStatus ?? 'APPROVED'}</span>
             </div>
             {r.accessReason && <p className="text-xs text-slate-400">{r.accessReason}</p>}
+                        <p className="text-xs text-slate-500">
+              Asked for: {SITE_SECTIONS.filter((s) => r.requestedSections.includes(s.key)).map((s) => s.label).join(', ') || 'nothing recorded'}
+            </p>
             <div className="flex flex-wrap gap-3">
               {SITE_SECTIONS.map((s) => (
                 <label key={s.key} className="flex items-center gap-1.5 text-xs text-slate-300">
