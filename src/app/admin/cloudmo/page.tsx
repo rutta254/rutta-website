@@ -92,6 +92,10 @@ export default function AdminMoviesPage() {
       return;
     }
 
+    if (!form.posterUrl) {
+      setMessage('Add a poster first. If the upload failed, the movie has not been saved.');
+      return;
+    }
     const isEditing = Boolean(form.slug);
     let slug = form.slug || slugify(form.title) || `movie-${Date.now()}`;
     if (!isEditing && movies.some((m) => m.slug === slug)) {
