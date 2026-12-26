@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
+import PayButton from '@/components/PayButton';
 import { ANIMAL_TYPES, FeedProductItem, formatKes } from './hayaFeedsData';
 
 type Order = {
@@ -110,6 +111,7 @@ export default function HayaFeedsStore() {
               <div key={o.id} className="rounded-xl bg-black/30 p-3 text-xs text-white/80">
                 <p><b className="text-white">{o.orderCode}</b> · {formatKes(o.totalPrice)}</p>
                 <p>{o.items.map((i) => `${i.quantity} x ${i.productName}`).join(', ')}</p>
+                {['PENDING', 'CONFIRMED'].includes(o.status) && <PayButton kind="feed" orderId={o.id} />}
                 {o.status === 'CANCELLED' ? (
                   <p className="mt-2 font-bold text-rose-300">Cancelled</p>
                 ) : (

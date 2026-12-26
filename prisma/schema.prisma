@@ -358,3 +358,19 @@ model FeedMessage {
 
   @@index([userId, createdAt])
 }
+
+model Payment {
+  id        String    @id @default(cuid())
+  reference String    @unique
+  userId    String
+  email     String
+  kind      String
+  orderId   String
+  amount    Int
+  status    String    @default("PENDING")
+  channel   String?
+  paidAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([kind, orderId])
+}

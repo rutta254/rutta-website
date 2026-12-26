@@ -64,6 +64,7 @@ export default withAuth(
         // Public API routes
         if (pathname.startsWith('/api/auth')) return true;
         if (pathname === '/api/track') return true;
+        if (pathname.startsWith('/api/payments/')) return true;
         if (pathname === '/api/projects' && req.method === 'GET') return true;
         if (pathname === '/api/inquiries' && req.method === 'POST') return true;
 
