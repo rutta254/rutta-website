@@ -210,6 +210,8 @@ model MovieBookmark {
 }
 
 model MerakiItem {
+  varietyNames String[] @default([])
+  cycleSteps   String[] @default([])
   id          String          @id @default(cuid())
   slug        String          @unique
   section     String          // "category" | "utility"
@@ -228,6 +230,7 @@ model MerakiItem {
 }
 
 model MerakiOrder {
+  userId String?
   id           String     @id @default(cuid())
   orderCode    String     @unique
   itemId       String

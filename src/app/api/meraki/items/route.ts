@@ -1,65 +1,43 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getIsAdmin } from '@/lib/isAdmin';
+import { CATEGORIES } from '@/lib/merakiRanchData';
 
 export const dynamic = 'force-dynamic';
 
-// Public: list all items, or one item with ?slug=...
-export async function GET(req: Request) {
-  const slug = new URL(req.url).searchParams.get('slug');
+const text = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
+const link = (v: unknown) => (String(v ?? '').startsWith('https://') ? String(v) : '');
+const list = (v: unknown) => (Array.isArray(v) ? v : []);
 
-  if (slug) {
-    const item = await prisma.merakiItem.findUnique({ where: { slug } });
-    if (!item) return NextResponse.json({ item: null }, { status: 404 });
-    return NextResponse.json({ item });
-  }
-
-  const items = await prisma.merakiItem.findMany({
-    orderBy: [{ sortOrder: 'asc' }, { title: 'asc' }],
-  });
-  return NextResponse.json({ items });
+export async function GET() {
+  return NextResponse.json({ items: await prisma.merakiItem.findMany() });
 }
 
-// Admin only: create or update an item (matched by slug).
 export async function POST(req: Request) {
-  const { isAdmin } = await getIsAdmin();
-  if (!isAdmin) return NextResponse.json({ error: 'Not allowed.' }, { status: 403 });
-
+  if (!(await getIsAdmin()).isAdmin) {
+    return NextResponse.json({ error: 'Not allowed.' }, { status: 403 });
+  }
   const b = await req.json().catch(() => null);
-  const slug = String(b?.slug ?? '').trim().toLowerCase();
-  if (!slug || !/^[a-z0-9-]+$/.test(slug)) {
-    return NextResponse.json({ error: 'A valid slug is required.' }, { status: 400 });
+  const slug = text(b?.slug, 60);
+  const category = CATEGORIES.find((c) => c.slug === slug);
+  if (!category && slug !== 'ranch-cover') {
+    return NextResponse.json({ error: 'Unknown category.' }, { status: 400 });
   }
 
   const data = {
-    section: b.section === 'utility' ? 'utility' : 'category',
-    title: String(b.title ?? '').trim() || slug,
-    tagline: String(b.tagline ?? '').trim(),
-    story: String(b.story ?? ''),
-    imageUrl: b.imageUrl ? String(b.imageUrl) : null,
-    galleryUrls: Array.isArray(b.galleryUrls) ? b.galleryUrls.map(String) : [],
-    unitLabel: String(b.unitLabel ?? 'unit').trim() || 'unit',
+    section: 'category',
+    title: category?.title ?? 'Page background',
+    tagline: text(b.tagline, 200),
+    story: text(b.story, 3000),
+    imageUrl: link(b.imageUrl) || null,
+    galleryUrls: list(b.galleryUrls).slice(0, 6).map(link),
+    varietyNames: list(b.varietyNames).slice(0, 6).map((v) => text(v, 80)),
+    cycleSteps: list(b.cycleSteps).slice(0, 10).map((v) => text(v, 200)).filter(Boolean),
+    unitLabel: text(b.unitLabel, 30) || 'unit',
     priceKes: Math.max(0, Math.round(Number(b.priceKes) || 0)),
     inStock: b.inStock !== false,
-    sortOrder: Math.round(Number(b.sortOrder) || 0),
   };
 
-  const item = await prisma.merakiItem.upsert({
-    where: { slug },
-    update: data,
-    create: { slug, ...data },
-  });
+  const item = await prisma.merakiItem.upsert({ where: { slug }, update: data, create: { slug, ...data } });
   return NextResponse.json({ item });
-}
-
-// Admin only: delete an item with ?slug=...
-export async function DELETE(req: Request) {
-  const { isAdmin } = await getIsAdmin();
-  if (!isAdmin) return NextResponse.json({ error: 'Not allowed.' }, { status: 403 });
-
-  const slug = new URL(req.url).searchParams.get('slug');
-  if (!slug) return NextResponse.json({ error: 'Slug is required.' }, { status: 400 });
-
-  await prisma.merakiItem.deleteMany({ where: { slug } });
-  return NextResponse.json({ ok: true });
 }

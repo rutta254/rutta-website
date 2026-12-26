@@ -3,20 +3,27 @@ import { sendHayaEmail } from '@/lib/notify-haya';
 
 const OPEN = ['PENDING', 'CONFIRMED'];
 
-// To add payments to another part of the site, add one entry here
 export const PAYABLE = {
   feed: {
     returnTo: '/haya-feeds#feeds',
     notify: 'hayafeeds@gmail.com',
     async find(orderId: string, userId: string) {
-      const order = await prisma.feedOrder.findFirst({ where: { id: orderId, userId } });
-      return order && OPEN.includes(order.status) ? { amount: order.totalPrice } : null;
+      const o = await prisma.feedOrder.findFirst({ where: { id: orderId, userId } });
+      return o && OPEN.includes(o.status) ? { amount: o.totalPrice } : null;
     },
     async markPaid(orderId: string) {
-      await prisma.feedOrder.updateMany({
-        where: { id: orderId, status: { in: OPEN } },
-        data: { status: 'PAID' },
-      });
+      await prisma.feedOrder.updateMany({ where: { id: orderId, status: { in: OPEN } }, data: { status: 'PAID' } });
+    },
+  },
+  meraki: {
+    returnTo: '/meraki-ranch#orders',
+    notify: 'the_subsaharan@proton.me',
+    async find(orderId: string, userId: string) {
+      const o = await prisma.merakiOrder.findFirst({ where: { id: orderId, userId } });
+      return o && o.status === 'CONFIRMED' && o.totalKes > 0 ? { amount: o.totalKes } : null;
+    },
+    async markPaid(orderId: string) {
+      await prisma.merakiOrder.updateMany({ where: { id: orderId, status: { in: OPEN } }, data: { status: 'PAID' } });
     },
   },
 };
@@ -37,7 +44,6 @@ export async function paystack(path: string, body?: unknown) {
   return json.data;
 }
 
-// Ask Paystack what really happened, then update the order
 export async function settle(reference: string) {
   const payment = await prisma.payment.findUnique({ where: { reference } });
   if (!payment || payment.status === 'PAID') return payment;
@@ -54,11 +60,8 @@ export async function settle(reference: string) {
     data: { status: 'PAID', channel: data.channel, paidAt: new Date() },
   });
   if (count) {
-    await sendHayaEmail(
-      target.notify,
-      `Payment received: KES ${payment.amount}`,
-      `From: ${payment.email}\nMethod: ${data.channel}\nReference: ${reference}`
-    );
+    await sendHayaEmail(target.notify, `Payment received: KES ${payment.amount}`,
+      `From: ${payment.email}\nMethod: ${data.channel}\nReference: ${reference}`);
   }
   return { ...payment, status: 'PAID' };
 }
