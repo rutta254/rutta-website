@@ -311,3 +311,27 @@ model ArtForYouItem {
 
   @@index([kind, sortOrder])
 }
+
+model HayaThread {
+  id        String        @id @default(cuid())
+  userId    String        @unique
+  name      String
+  email     String
+  phone     String?
+  scope     String
+  status    String        @default("open")
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  messages  HayaMessage[]
+}
+
+model HayaMessage {
+  id        String     @id @default(cuid())
+  threadId  String
+  sender    String
+  text      String     @db.Text
+  createdAt DateTime   @default(now())
+  thread    HayaThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
+}
