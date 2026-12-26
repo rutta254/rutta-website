@@ -6,6 +6,7 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
+import AiAssistant from './AiAssistant';
 
 type Msg = { id: string; sender: string; author: string; text: string; time: string };
 type AiMsg = { role: 'user' | 'assistant'; content: string };
@@ -203,41 +204,7 @@ export default function ConsultancySection1() {
         </div>
       </Band>
 
-      <Band title="Haya Structures AI Assistant" sub="Ask a structural engineering question and get an answer." from="#0c3a5b" to="#06182b">
-        <div className="space-y-4 rounded-3xl border border-white/10 bg-black/25 p-5">
-          {ai.length === 0 && (
-            <div className="grid gap-3 sm:grid-cols-3">
-              {PROMPTS.map((p) => (
-                <button key={p} type="button" onClick={() => ask(p)} className="rounded-2xl border border-white/10 bg-black/30 p-4 text-left text-sm text-white/80 hover:border-sky-400">
-                  {p}
-                </button>
-              ))}
-            </div>
-          )}
-          {(ai.length > 0 || thinking) && (
-            <div className="max-h-[32rem] space-y-4 overflow-y-auto">
-              {ai.map((m, i) => (
-                <div key={i} className={`rounded-2xl px-5 py-4 text-sm leading-relaxed text-white ${m.role === 'user' ? 'ml-auto max-w-[85%] bg-sky-500/25' : 'bg-black/40'}`}>
-                  {m.role === 'user' ? m.content : (
-                    <div className="space-y-3 [&_.katex-display]:overflow-x-auto [&_h1]:text-lg [&_h1]:font-bold [&_h2]:text-base [&_h2]:font-bold [&_h3]:font-bold [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5 [&_table]:block [&_table]:overflow-x-auto [&_td]:border [&_td]:border-white/20 [&_td]:p-2 [&_th]:border [&_th]:border-white/20 [&_th]:p-2">
-                      <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
-                        {tidy(m.content)}
-                      </ReactMarkdown>
-                    </div>
-                  )}
-                </div>
-              ))}
-              {thinking && <p className="text-center text-xs text-sky-300">Working on your answer...</p>}
-            </div>
-          )}
-          {aiError && <p role="alert" className="text-center text-xs text-rose-300">{aiError}</p>}
-          <form onSubmit={(e) => { e.preventDefault(); ask(question); }} className="flex gap-2">
-            <input placeholder="Ask your question..." value={question} onChange={(e) => setQuestion(e.target.value)} className={field} />
-            <button type="submit" disabled={thinking} className={button}>Ask</button>
-          </form>
-          <p className="text-center text-xs text-white/50">Preliminary guidance only. A qualified engineer should verify final designs.</p>
-        </div>
-      </Band>
+      <AiAssistant />
     </div>
   );
 }
